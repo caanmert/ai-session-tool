@@ -386,6 +386,51 @@ const TextMessage = memo(function TextMessage({
   );
 });
 
+const idOf = (item: ChatMessage | ChatMessage[]) =>
+  Array.isArray(item) ? item[0].id : item.id;
+
+/**
+ * The progress notes and steps of a finished turn, folded to one line until
+ * opened. Find opens it when a match is inside.
+ */
+function ProgressFold({
+  items,
+  children,
+}: {
+  items: (ChatMessage | ChatMessage[])[];
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const reveal = useCallback(() => setOpen(true), []);
+  useReveal(ref, !open, reveal);
+  const notes = items.filter((item) => !Array.isArray(item)).length;
+  const steps = items.flatMap((item) => (Array.isArray(item) ? item : []));
+  const failed = steps.filter(stepFailed).length;
+  const parts = [plural(notes, "progress note", "progress notes")];
+  if (steps.length) parts.push(plural(steps.length, "step", "steps"));
+  return (
+    <div
+      ref={ref}
+      className="progress-fold"
+      data-folded={open ? undefined : ""}
+    >
+      <button
+        className="progress-summary"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="chevron" size={12} />
+        <span>{parts.join(" · ")}</span>
+        {failed > 0 && <b className="failed">{failed} failed</b>}
+      </button>
+      <div className="progress-items" hidden={!open}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** Messages in order, with consecutive tool calls gathered into one block. */
 export default function MessageList({
   messages,
@@ -425,6 +470,52 @@ export default function MessageList({
   items.forEach((item, index) => {
     if (!Array.isArray(item) && item.role === "user") lastUser = index;
   });
+  // In a finished turn, the progress notes and steps before the final reply
+  // fold into one line, so the reply stands out. Keyed by the first folded
+  // item's index; the value is the index of the final reply.
+  const folds = new Map<number, number>();
+  items.forEach((item, start) => {
+    if (Array.isArray(item) || item.role !== "user") return;
+    if (busy && start === lastUser) return;
+    let next = items.findIndex(
+      (other, i) => i > start && !Array.isArray(other) && other.role === "user",
+    );
+    if (next < 0) next = items.length;
+    let final = -1;
+    for (let i = next - 1; i > start && final < 0; i--) {
+      const other = items[i];
+      if (!Array.isArray(other) && other.role === "assistant") final = i;
+    }
+    const middle = items.slice(start + 1, Math.max(final, start + 1));
+    const notes = middle.filter(
+      (other): other is ChatMessage => !Array.isArray(other),
+    );
+    // A message from ais in the middle (an error or notice) keeps it open.
+    if (notes.length < 2 || notes.some((note) => note.role !== "assistant"))
+      return;
+    folds.set(start + 1, final);
+  });
+  const render = (item: ChatMessage | ChatMessage[], index: number) =>
+    Array.isArray(item) ? (
+      <ToolGroup
+        key={item[0].id}
+        messages={item}
+        project={project}
+        live={busy && index > lastUser}
+      />
+    ) : (
+      <TextMessage
+        key={item.id}
+        message={item}
+        tool={tool}
+        onReuse={onReuse}
+        imageNote={imageNote}
+        checkpoint={checkpoints?.[item.id]}
+        onRestore={onRestore}
+        onTurnDiff={onTurnDiff}
+        restoreDisabled={busy}
+      />
+    );
   // Each finished turn ends with how long it took: before your next message,
   // or at the end.
   const nodes: ReactNode[] = [];
@@ -441,36 +532,25 @@ export default function MessageList({
     }
     turn = undefined;
   };
-  items.forEach((item, index) => {
-    if (Array.isArray(item)) {
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    const end = folds.get(index);
+    if (end !== undefined) {
+      const folded = items.slice(index, end);
       nodes.push(
-        <ToolGroup
-          key={item[0].id}
-          messages={item}
-          project={project}
-          live={busy && index > lastUser}
-        />,
+        <ProgressFold key={`progress-${idOf(item)}`} items={folded}>
+          {folded.map((other, i) => render(other, index + i))}
+        </ProgressFold>,
       );
-      return;
+      index = end - 1;
+      continue;
     }
-    if (item.role === "user") {
+    if (!Array.isArray(item) && item.role === "user") {
       endTurn();
       turn = item;
     }
-    nodes.push(
-      <TextMessage
-        key={item.id}
-        message={item}
-        tool={tool}
-        onReuse={onReuse}
-        imageNote={imageNote}
-        checkpoint={checkpoints?.[item.id]}
-        onRestore={onRestore}
-        onTurnDiff={onTurnDiff}
-        restoreDisabled={busy}
-      />,
-    );
-  });
+    nodes.push(render(item, index));
+  }
   endTurn();
   return nodes;
 }

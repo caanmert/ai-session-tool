@@ -842,6 +842,48 @@
 .tool-group-summary[aria-expanded="true"] {
   border-bottom: 1px solid var(--border-subtle);
 }
+/* A finished turn's progress notes and steps, folded to one line. */
+.progress-fold {
+  margin: 0 0 20px 32px;
+}
+.progress-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+.progress-summary:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.progress-summary svg {
+  flex-shrink: 0;
+  transform: rotate(90deg);
+  transition: transform 120ms ease;
+}
+.progress-summary[aria-expanded="false"] svg {
+  transform: none;
+}
+.progress-summary span {
+  flex: 1;
+  min-width: 0;
+}
+.progress-summary .failed {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+/* Opened, the notes sit in their usual place, indented back out. */
+.progress-items {
+  margin: 16px 0 0 -32px;
+}
 /* How long a finished turn took, under its last step or reply. */
 .turn-stats {
   display: flex;
