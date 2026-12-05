@@ -897,3 +897,86 @@ button.search:hover {
   flex: 1;
   min-width: 0;
 }
+
+/* "Since you left": what changed while the window was away. */
+.since-you-left {
+  flex-shrink: 0;
+  margin: 0 24px 14px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.has-chat .since-you-left {
+  margin-top: 12px;
+}
+.since-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.since-head h2 {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+.since-you-left ul {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.since-you-left li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.since-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.since-kind.needs {
+  color: var(--warning-text);
+}
+.since-kind.needs svg {
+  color: var(--warning);
+}
+.since-kind.failed {
+  color: var(--danger-text);
+}
+.since-kind.finished {
+  color: var(--success-text);
+}
+.since-open {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.since-open:hover {
+  background: var(--surface-hover);
+}
+.since-open strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.since-open small {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
