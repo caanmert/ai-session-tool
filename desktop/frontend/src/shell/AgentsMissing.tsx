@@ -37,7 +37,7 @@ export default function AgentsMissing({
               </span>
             ) : (
               <span className="state missing">
-                <Icon name="alert" size={13} /> Not found
+                <Icon name="alert" size={13} /> Not installed
               </span>
             )}
             <code>{tool.available ? tool.path : install[tool.name]}</code>

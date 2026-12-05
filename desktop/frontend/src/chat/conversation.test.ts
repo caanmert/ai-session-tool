@@ -24,7 +24,7 @@ test("says what a waiting conversation waits for", () => {
     ...approval,
     questions: [{ id: "q", text: "Which?", options: [] }],
   };
-  expect(conversationStatus(chat({ status: "running" }))).toBe("Working");
+  expect(conversationStatus(chat({ status: "running" }))).toBe("Running");
   expect(
     conversationStatus(chat({ status: "waiting", approvals: [approval] })),
   ).toBe("Needs approval");

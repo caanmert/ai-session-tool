@@ -78,13 +78,13 @@ test("groups conversations by what they need, with Needs you first", () => {
   const headings = screen
     .getAllByRole("heading", { level: 2 })
     .map((h) => h.textContent);
-  expect(headings).toEqual(["Needs you0", "Working1", "Ready2"]);
+  expect(headings).toEqual(["Needs you0", "Running1", "Ready2"]);
   // Empty columns stay in place so the layout does not jump.
   expect(screen.getByText("Nothing is waiting for you.")).toBeVisible();
   expect(screen.getByText("The agent exited (1).")).toBeVisible();
   expect(screen.getByText(/Stopped by you/)).toBeVisible();
-  expect(screen.getByText("1 working · 0 waiting · 2 open")).toBeVisible();
-  expect(screen.getByText("Not found")).toBeVisible();
+  expect(screen.getByText("1 running · 0 waiting · 2 open")).toBeVisible();
+  expect(screen.getByText("Not installed")).toBeVisible();
 });
 
 test("approves or denies a simple request in place and opens the conversation on request", async () => {
@@ -207,7 +207,7 @@ test("shows parallel-run tasks in the same columns, with process state and atten
   const headings = screen
     .getAllByRole("heading", { level: 2 })
     .map((h) => h.textContent);
-  expect(headings).toEqual(["Needs you1", "Working1", "Ready2"]);
+  expect(headings).toEqual(["Needs you1", "Running1", "Ready2"]);
   const done = screen.getByRole("article", {
     name: "Prompt task-3, parallel run task",
   });
