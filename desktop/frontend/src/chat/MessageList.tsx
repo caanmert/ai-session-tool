@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ChangedFilesContext } from "../ui/fileChips";
 import { SafeMarkdown } from "../ui/SafeMarkdown";
 import AgentMark from "../AgentMark";
 import Icon from "../Icon";
@@ -270,11 +271,20 @@ const TextMessage = memo(function TextMessage({
   const user = message.role === "user";
   const system = message.role === "system";
   const when = message.at ? messageTime(message.at) : "";
-  const body = (
+  const markdown = (
     <div className="markdown">
       <SafeMarkdown text={message.text} imageNote={imageNote} />
     </div>
   );
+  // Only agent replies turn changed files into chips.
+  const body =
+    message.role === "assistant" ? (
+      markdown
+    ) : (
+      <ChangedFilesContext.Provider value={undefined}>
+        {markdown}
+      </ChangedFilesContext.Provider>
+    );
   return (
     <article
       className={`chat-message ${message.role}`}
