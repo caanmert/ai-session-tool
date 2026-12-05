@@ -3,6 +3,7 @@ import RunDashboard from "./RunDashboard";
 import ChatWorkspace, { chatBusy } from "./ChatWorkspace";
 import { useNarrow } from "./ui/useNarrow";
 import SavedWorkspace from "./SavedWorkspace";
+import SinceYouLeft, { useSinceYouLeft } from "./shell/SinceYouLeft";
 import { useAppearance } from "./Appearance";
 import { storeDraft } from "./useChatDraft";
 import { lastAgent, rememberAgent } from "./shell/lastAgent";
@@ -163,6 +164,8 @@ const isSplitPair = (value: unknown): value is SplitPair | null =>
 export default function App() {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [chats, setChats] = useState<ChatState[]>([]);
+  // What changed in the open conversations while the window was away.
+  const away = useSinceYouLeft(chats);
   const [activeChat, setActiveChat] = useState("");
   // Two conversations side by side. activeChat stays the focused one; split
   // names both panes, in order. Shown on wide windows while one of them is
@@ -1214,6 +1217,16 @@ export default function App() {
               <Icon name="close" size={16} />
             </button>
           </div>
+        )}
+        {away.summary && (
+          <SinceYouLeft
+            {...away.summary}
+            onOpen={(id) => {
+              setShowRuns(false);
+              setActiveChat(id);
+            }}
+            onDismiss={away.dismiss}
+          />
         )}
         {toast && (
           <div className="notice success" role="status">
