@@ -12,7 +12,7 @@ import {
 import ConfirmDialog from "../ui/ConfirmDialog";
 
 const statusWords: Record<string, string> = {
-  running: "Working",
+  running: "Running",
   stopping: "Stopping",
   waiting: "Needs you",
   idle: "Ready",

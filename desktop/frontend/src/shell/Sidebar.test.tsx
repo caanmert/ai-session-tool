@@ -127,7 +127,7 @@ test("the narrow sidebar keeps every page, agent and conversation reachable", as
   ).toHaveTextContent("1");
   expect(
     within(sidebar).getByRole("button", {
-      name: "Codex: Ready. Open usage limits",
+      name: "Codex: Installed. Open usage limits",
     }),
   ).toBeVisible();
   const waiting = within(sidebar).getByRole("button", {

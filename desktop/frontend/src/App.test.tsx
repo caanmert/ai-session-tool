@@ -344,7 +344,7 @@ describe("desktop workflows", () => {
       "/demo/docs",
     );
     await userEvent.click(
-      within(dialog).getByRole("radio", { name: /Claude Code Ready/ }),
+      within(dialog).getByRole("radio", { name: /Claude Code Installed/ }),
     );
     const start = within(dialog).getByRole("button", {
       name: "Start in app",
@@ -433,7 +433,7 @@ describe("desktop workflows", () => {
       "/demo/docs",
     );
     await userEvent.click(
-      within(dialog).getByRole("radio", { name: /Claude Code Ready/ }),
+      within(dialog).getByRole("radio", { name: /Claude Code Installed/ }),
     );
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Start in app" }),
@@ -451,14 +451,14 @@ describe("desktop workflows", () => {
       "/demo/api",
     );
     await userEvent.click(
-      within(dialog).getByRole("radio", { name: /Codex Ready/ }),
+      within(dialog).getByRole("radio", { name: /Codex Installed/ }),
     );
     await userEvent.selectOptions(
       within(dialog).getByLabelText("Project"),
       "/demo/docs",
     );
     expect(
-      within(dialog).getByRole("radio", { name: /Claude Code Ready/ }),
+      within(dialog).getByRole("radio", { name: /Claude Code Installed/ }),
     ).toHaveAttribute("aria-checked", "true");
   });
   it("chooses the agent for a new task with arrow keys, as a radio group", async () => {
@@ -467,9 +467,9 @@ describe("desktop workflows", () => {
     fireEvent.keyDown(document, { key: "n", metaKey: true });
     const dialog = await screen.findByRole("dialog");
     const group = within(dialog).getByRole("radiogroup", { name: "Agent" });
-    const codex = within(group).getByRole("radio", { name: /Codex Ready/ });
+    const codex = within(group).getByRole("radio", { name: /Codex Installed/ });
     const claude = within(group).getByRole("radio", {
-      name: /Claude Code Ready/,
+      name: /Claude Code Installed/,
     });
     const both = within(group).getByRole("radio", {
       name: "Both, compared Each in its own worktree",
@@ -673,7 +673,7 @@ describe("desktop workflows", () => {
     });
     render(<App />);
     const setup = await screen.findByRole("region", { name: "Agent setup" });
-    expect(within(setup).getAllByText("Not found")).toHaveLength(2);
+    expect(within(setup).getAllByText("Not installed")).toHaveLength(2);
     expect(
       within(setup).getByText("npm install -g @anthropic-ai/claude-code"),
     ).toBeVisible();
@@ -706,7 +706,7 @@ describe("desktop workflows", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(within(settings).getByText("/bin/codex")).toBeVisible();
     expect(within(settings).getByText("Installed")).toBeVisible();
-    expect(within(settings).getByText("Not found")).toBeVisible();
+    expect(within(settings).getByText("Not installed")).toBeVisible();
     expect(within(settings).getByText("⌘K")).toBeVisible();
     // Notifications are on by default and can be turned off.
     const notify = within(settings).getByRole("checkbox", {

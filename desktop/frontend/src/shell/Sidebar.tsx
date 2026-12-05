@@ -255,8 +255,8 @@ export default function Sidebar({
                   ? "warning"
                   : "";
               const state = tool.available
-                ? parts.map((part) => part.text).join(", ") || "Ready"
-                : "Not found";
+                ? parts.map((part) => part.text).join(", ") || "Installed"
+                : "Not installed";
               return (
                 <button
                   key={tool.name}
@@ -331,11 +331,11 @@ export default function Sidebar({
                         ? `${running} running`
                         : waiting
                           ? `${waiting} waiting`
-                          : "Ready"}
+                          : "Installed"}
                     </small>
                   ) : (
                     <small className="missing">
-                      <Icon name="alert" size={12} /> Not found
+                      <Icon name="alert" size={12} /> Not installed
                     </small>
                   )}
                 </div>

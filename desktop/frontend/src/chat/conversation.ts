@@ -2,7 +2,7 @@ import { toolLabel, type ChatState } from "../api";
 
 const labels: Record<string, string> = {
   idle: "Ready",
-  running: "Working",
+  running: "Running",
   stopping: "Stopping",
   stopped: "Stopped",
   error: "Needs attention",

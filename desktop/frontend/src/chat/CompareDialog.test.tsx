@@ -82,7 +82,7 @@ test("shows both sides and each file's changes side by side", async () => {
   expect(within(claude).getByText("Ready")).toBeVisible();
   expect(within(claude).getByText("ais-compare/1/claude")).toBeVisible();
   const codex = screen.getByRole("region", { name: "Codex version" });
-  expect(within(codex).getByText("Working")).toBeVisible();
+  expect(within(codex).getByText("Running")).toBeVisible();
   // A side that is still working cannot be used yet.
   expect(
     within(codex).getByRole("button", { name: "Use this version…" }),

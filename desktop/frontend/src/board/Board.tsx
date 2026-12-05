@@ -242,7 +242,7 @@ function TaskCard({
         ))}
       {(chat.status === "running" || chat.status === "stopping") && (
         <p className="task-note">
-          {chat.status === "stopping" ? "Stopping…" : "Working…"}
+          {chat.status === "stopping" ? "Stopping…" : "Running…"}
           {chat.activeModel && <code>{chat.activeModel}</code>}
         </p>
       )}
@@ -299,9 +299,9 @@ export default function Board({
     },
     {
       id: "working",
-      title: "Working",
+      title: "Running",
       icon: "refresh",
-      empty: "No agent is working.",
+      empty: "Nothing is running.",
       chats: chats.filter(
         (c) => c.status === "running" || c.status === "stopping",
       ),
@@ -336,7 +336,7 @@ export default function Board({
               <div>
                 <strong>{toolLabel(tool.name)}</strong>
                 <small>
-                  {working} working · {waiting} waiting · {mine.length} open
+                  {working} running · {waiting} waiting · {mine.length} open
                 </small>
                 {limits && <CapacityLimit agent={limits} onOpen={onUsage} />}
               </div>
@@ -346,7 +346,7 @@ export default function Board({
                 </span>
               ) : (
                 <span className="capacity-state missing">
-                  <Icon name="alert" size={12} /> Not found
+                  <Icon name="alert" size={12} /> Not installed
                 </span>
               )}
             </div>

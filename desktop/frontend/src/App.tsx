@@ -141,7 +141,7 @@ function AgentChoices({
                   : id === "pipeline"
                     ? "One plans, the other builds, then a review"
                     : enabled
-                      ? "Ready"
+                      ? "Installed"
                       : "Not installed"}
               </small>
             </span>

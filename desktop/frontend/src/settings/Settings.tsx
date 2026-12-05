@@ -185,7 +185,7 @@ export default function Settings({
                 </span>
               ) : (
                 <span className="chip status error">
-                  <Icon name="alert" size={12} /> Not found
+                  <Icon name="alert" size={12} /> Not installed
                 </span>
               )}
             </div>
