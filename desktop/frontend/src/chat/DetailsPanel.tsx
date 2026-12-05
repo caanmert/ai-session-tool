@@ -13,6 +13,7 @@ import {
 } from "../api";
 import { plural, sessionCost, sessionTokens } from "../ui/format";
 import { conversationMarkdown } from "./conversation";
+import { redactSecrets } from "./secrets";
 import { CommitDialog, PullRequestDialog } from "./GitDialogs";
 import { busyChat } from "../shell/OpenSessions";
 import NewIssueDialog from "../github/NewIssueDialog";
@@ -58,7 +59,8 @@ export function issueStart(chat: ChatState) {
   for (let i = chat.messages.length - 1; i >= 0; i--) {
     const message = chat.messages[i];
     if (message.role === "assistant" && message.kind === "text" && message.text)
-      return message.text.slice(0, 8000);
+      // The body may go to a public issue: likely secrets are hidden.
+      return redactSecrets(message.text.slice(0, 8000)).text;
   }
   return "";
 }
@@ -199,7 +201,11 @@ export default function DetailsPanel({
   const [copied, setCopied] = useState("");
   useEffect(() => {
     if (!copied) return;
-    const timer = setTimeout(() => setCopied(""), 1600);
+    // A note about hidden secrets stays long enough to read.
+    const timer = setTimeout(
+      () => setCopied(""),
+      copied.includes("hidden") ? 5000 : 1600,
+    );
     return () => clearTimeout(timer);
   }, [copied]);
   const close = useRef<HTMLButtonElement>(null);
@@ -593,7 +599,10 @@ export default function DetailsPanel({
                         );
                         messages = [...page.messages, ...messages];
                       }
-                      return conversationMarkdown({ ...chat, messages });
+                      // Likely secrets are hidden wherever this is pasted.
+                      return redactSecrets(
+                        conversationMarkdown({ ...chat, messages }),
+                      );
                     })();
                     // WebKit lets a click write later only through a ClipboardItem.
                     const written =
@@ -602,13 +611,22 @@ export default function DetailsPanel({
                         ? navigator.clipboard.write([
                             new ClipboardItem({
                               "text/plain": text.then(
-                                (t) => new Blob([t], { type: "text/plain" }),
+                                (t) =>
+                                  new Blob([t.text], { type: "text/plain" }),
                               ),
                             }),
                           ])
-                        : text.then((t) => navigator.clipboard.writeText(t));
-                    written
-                      .then(() => setCopied("Copied"))
+                        : text.then((t) =>
+                            navigator.clipboard.writeText(t.text),
+                          );
+                    Promise.all([written, text])
+                      .then(([, t]) =>
+                        setCopied(
+                          t.count
+                            ? `Copied the conversation as Markdown, with ${t.count} ${t.count === 1 ? "secret" : "secrets"} hidden.`
+                            : "Copied the conversation as Markdown.",
+                        ),
+                      )
                       .catch(() => setCopied("Copy failed"));
                   }}
                 >
@@ -647,9 +665,9 @@ export default function DetailsPanel({
         </div>
         {copied && (
           <p className="details-note" role="status">
-            {copied === "Copied"
-              ? "Copied the conversation as Markdown."
-              : "The conversation could not be copied."}
+            {copied === "Copy failed"
+              ? "The conversation could not be copied."
+              : copied}
           </p>
         )}
         <FoldHeading

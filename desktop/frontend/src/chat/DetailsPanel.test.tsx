@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { ChatState, Session } from "../api";
-import DetailsPanel from "./DetailsPanel";
+import DetailsPanel, { issueStart } from "./DetailsPanel";
 
 const chat = {
   id: "chat",
@@ -63,4 +63,48 @@ test("copies the conversation as Markdown", async () => {
   expect(
     await screen.findByText("Copied the conversation as Markdown."),
   ).toBeVisible();
+});
+
+test("hides likely secrets when copying and when starting an issue", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  const withSecret = {
+    ...chat,
+    messages: [
+      {
+        id: "a",
+        role: "assistant",
+        kind: "text",
+        text: "Set AWS_KEY=AKIAIOSFODNN7EXAMPLE and retry.",
+      },
+    ],
+  } as unknown as ChatState;
+  render(
+    <DetailsPanel
+      chat={withSecret}
+      summary={summary}
+      error=""
+      drawer={false}
+      onRefresh={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: "Copy as Markdown" }),
+  );
+  const copied = writeText.mock.calls[0][0] as string;
+  expect(copied).toContain("Set AWS_KEY=[redacted: AWS access key] and retry.");
+  expect(copied).not.toContain("AKIAIOSFODNN7EXAMPLE");
+  expect(
+    await screen.findByText(
+      "Copied the conversation as Markdown, with 1 secret hidden.",
+    ),
+  ).toBeVisible();
+  expect(issueStart(withSecret)).toBe(
+    "Set AWS_KEY=[redacted: AWS access key] and retry.",
+  );
 });

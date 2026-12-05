@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findSecrets, mask } from "./secrets";
+import { findSecrets, mask, redactSecrets } from "./secrets";
 
 test("finds common credentials and hides most of each", () => {
   const found = findSecrets(
@@ -47,4 +47,30 @@ test("reports a repeated value once", () => {
     findSecrets("AKIAIOSFODNN7EXAMPLE and again AKIAIOSFODNN7EXAMPLE"),
   ).toHaveLength(1);
   expect(mask("abc")).toBe("abc••••");
+});
+
+test("redacts each secret by kind and leaves the rest as written", () => {
+  const { text, count } = redactSecrets(
+    [
+      "Use ghp_abcdefghijklmnopqrstuvwxyz0123456789AB for the API.",
+      "Again: ghp_abcdefghijklmnopqrstuvwxyz0123456789AB",
+      "-----BEGIN RSA PRIVATE KEY-----",
+      "MIIEowIBAAKCAQEA",
+      "-----END RSA PRIVATE KEY-----",
+      "api_key = process.env.KEY stays.",
+    ].join("\n"),
+  );
+  expect(count).toBe(2);
+  expect(text).toBe(
+    [
+      "Use [redacted: GitHub token] for the API.",
+      "Again: [redacted: GitHub token]",
+      "[redacted: Private key]",
+      "api_key = process.env.KEY stays.",
+    ].join("\n"),
+  );
+  expect(redactSecrets("Nothing here.")).toEqual({
+    text: "Nothing here.",
+    count: 0,
+  });
 });
