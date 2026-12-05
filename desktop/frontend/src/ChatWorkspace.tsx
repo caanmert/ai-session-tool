@@ -888,7 +888,7 @@ export default function ChatWorkspace({
               <p>{state.review.summary}</p>
               {state.review.findings.map((finding) => (
                 <article
-                  className={`review-finding ${finding.sent ? "sent" : ""}`}
+                  className={`review-finding ${finding.sent ? "sent" : ""} ${selected.includes(finding.id) ? "selected" : ""}`}
                   key={finding.id}
                 >
                   <label>
@@ -929,7 +929,8 @@ export default function ChatWorkspace({
               ))}
               {!!state.review.findings.length && (
                 <button
-                  className="button primary"
+                  className="button primary review-send"
+                  data-empty={selected.length ? undefined : ""}
                   disabled={!selected.length || working}
                   onClick={() =>
                     void perform(async () => {
@@ -942,8 +943,9 @@ export default function ChatWorkspace({
                     })
                   }
                 >
-                  Send {selected.length || "selected"} findings to{" "}
-                  {toolLabel(other)}
+                  {selected.length
+                    ? `Send ${selected.length} ${selected.length === 1 ? "finding" : "findings"} to ${toolLabel(other)}`
+                    : `Select findings to send to ${toolLabel(other)}`}
                 </button>
               )}
               <p className="preview-note">
