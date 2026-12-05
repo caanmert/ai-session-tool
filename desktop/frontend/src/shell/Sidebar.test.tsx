@@ -58,9 +58,6 @@ function Shell({ rail = false, select = vi.fn() }) {
       }
       onNew={vi.fn()}
       onHistory={vi.fn()}
-      onRuns={vi.fn()}
-      onSaved={vi.fn()}
-      onSettings={vi.fn()}
       onBoard={vi.fn()}
       onIssues={vi.fn()}
       onUsage={vi.fn()}
@@ -105,22 +102,19 @@ test("sections fold, say what they hold, and keep the open conversation in view"
   ).toBeVisible();
 });
 
-test("the narrow sidebar keeps every page, agent and conversation reachable", async () => {
+test("the narrow sidebar keeps every destination, agent and conversation reachable", async () => {
   const select = vi.fn();
   render(<Shell rail select={select} />);
   const sidebar = screen.getByRole("complementary", { name: "Workspace" });
   expect(
     within(sidebar).getByRole("button", { name: "New task" }),
   ).toHaveAttribute("title", "New task (⌘N)");
-  for (const name of [
-    "History",
-    "Issues & PRs",
-    "Usage",
-    "Parallel runs",
-    "Saved work",
-    "Settings",
-  ])
+  for (const name of ["History", "Issues & PRs"])
     expect(within(sidebar).getByRole("button", { name })).toBeVisible();
+  // Usage and Settings live in the top bar, Parallel runs on the board and
+  // Saved work on History.
+  for (const name of ["Usage", "Parallel runs", "Saved work", "Settings"])
+    expect(within(sidebar).queryByRole("button", { name })).toBeNull();
   // A conversation waiting for you is counted on the board.
   expect(
     within(sidebar).getByRole("button", { name: "Agents board, 1 need you" }),

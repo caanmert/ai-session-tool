@@ -1,5 +1,7 @@
+import AgentMark from "../AgentMark";
 import Icon from "../Icon";
-import type { Snapshot } from "../api";
+import { toolLabel, type AgentUsage, type Snapshot } from "../api";
+import { tightest } from "../usage/limits";
 
 export default function TopBar({
   snapshot,
@@ -10,6 +12,10 @@ export default function TopBar({
   onSearch,
   rail = false,
   onToggleSidebar,
+  usage,
+  onUsage,
+  onSettings,
+  page,
 }: {
   snapshot?: Snapshot;
   project: string;
@@ -20,7 +26,24 @@ export default function TopBar({
   /** The sidebar is narrowed to icons. */
   rail?: boolean;
   onToggleSidebar?: () => void;
+  /** Each agent's plan limits, once read. */
+  usage?: AgentUsage[];
+  onUsage: () => void;
+  onSettings: () => void;
+  /** The page on screen, to mark Usage or Settings as current. */
+  page?: string;
 }) {
+  // Each agent's tightest limit, as a percentage.
+  const glance = (usage || []).flatMap((agent) => {
+    const worst = tightest(agent);
+    return worst ? [{ agent, worst }] : [];
+  });
+  const usageText = glance
+    .map(
+      ({ agent, worst }) =>
+        `${toolLabel(agent.tool)} ${worst.label} ${Math.round(worst.percent)}%`,
+    )
+    .join(", ");
   return (
     <header className="top-bar">
       <div className="top-brand">
@@ -75,6 +98,35 @@ export default function TopBar({
         <span>Search conversations, projects and actions…</span>
         <kbd>⌘K</kbd>
       </button>
+      <div className="top-actions">
+        <button
+          className="usage-glance"
+          aria-label="Usage"
+          aria-current={page === "usage" ? "page" : undefined}
+          title={usageText ? `${usageText}. Open Usage` : "Usage"}
+          onClick={onUsage}
+        >
+          {glance.length ? (
+            glance.map(({ agent, worst }) => (
+              <span key={agent.tool} className={`glance ${worst.level}`}>
+                <AgentMark tool={agent.tool} dot />
+                {Math.round(worst.percent)}%
+              </span>
+            ))
+          ) : (
+            <Icon name="gauge" size={17} />
+          )}
+        </button>
+        <button
+          className="icon-button"
+          aria-label="Settings"
+          aria-current={page === "settings" ? "page" : undefined}
+          title="Settings (⌘,)"
+          onClick={onSettings}
+        >
+          <Icon name="settings" size={17} />
+        </button>
+      </div>
     </header>
   );
 }

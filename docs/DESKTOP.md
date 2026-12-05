@@ -307,7 +307,8 @@ They demonstrate the layout, not output from a live model run.
 
 ## Usage
 
-**Usage** in the sidebar shows how much of each agent's plan limits you have
+The usage glance at the right of the top bar shows each agent's tightest
+limit; choose it to open **Usage**, which shows how much of each agent's plan limits you have
 used and when each limit resets, as the agents report them for the account they are
 signed in to: the same figures as Claude Code's `/usage` and Codex's `/status`.
 
@@ -540,7 +541,7 @@ Open conversations and review metadata persist across restarts. Closing a
 conversation hides it and retains its local record. Normal provider conversations can be reopened from
 History; a review can also reopen its original conversation.
 
-Choose **Saved work** in the sidebar to find desktop conversations and independent reviews, including closed ones and fresh
+Choose **Saved work** at the top of History to find desktop conversations and independent reviews, including closed ones and fresh
 conversations that have not sent a message yet. Filter by project or type, or
 search titles, project paths and agents. The list includes review completion,
 finding/sent counts and file counts.
@@ -644,7 +645,7 @@ output is shown as an error and cannot be handed back as accepted findings.
 
 ## Parallel runs
 
-Choose **Parallel runs** in the sidebar to monitor saved runs from the CLI or
+Choose **Parallel runs** at the top of the Agents board to monitor saved runs from the CLI or
 desktop. Filter by project, select a run and task, then choose **All changes** or
 a changed file. The dashboard shows the pane's process state, exit code, current
 branch, worktree path, changed files and separate event/silence alerts. Missing

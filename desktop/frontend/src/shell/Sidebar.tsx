@@ -139,9 +139,6 @@ export default function Sidebar({
   onFold = () => {},
   onNew,
   onHistory,
-  onRuns,
-  onSaved,
-  onSettings,
   onBoard,
   onIssues,
   usage,
@@ -165,9 +162,6 @@ export default function Sidebar({
   onFold?: (key: string) => void;
   onNew: () => void;
   onHistory: () => void;
-  onRuns: () => void;
-  onSaved: () => void;
-  onSettings: () => void;
   onBoard: () => void;
   onIssues: () => void;
   /** Each agent's plan limits, once read. */
@@ -181,6 +175,9 @@ export default function Sidebar({
   besideChat?: string;
 }) {
   const needsYou = chats.filter((chat) => chat.status === "waiting").length;
+  // Three destinations. Usage and Settings sit in the top bar, Parallel runs
+  // on the Agents board and Saved work on History, so the rest of the
+  // sidebar is left to your open conversations.
   const nav: Parameters<typeof NavItem>[0][] = [
     {
       icon: "message",
@@ -202,25 +199,6 @@ export default function Sidebar({
       label: "Issues & PRs",
       current: view === "github",
       onClick: onIssues,
-    },
-    {
-      icon: "gauge",
-      label: "Usage",
-      current: view === "usage",
-      onClick: onUsage,
-    },
-    {
-      icon: "branch",
-      label: "Parallel runs",
-      current: view === "runs",
-      onClick: onRuns,
-    },
-    { icon: "folder", label: "Saved work", onClick: onSaved },
-    {
-      icon: "settings",
-      label: "Settings",
-      current: view === "settings",
-      onClick: onSettings,
     },
   ];
   const tools = snapshot?.tools || [];
