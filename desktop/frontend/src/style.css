@@ -1108,11 +1108,14 @@ h1 {
   color: var(--muted);
 }
 .review-finding {
-  padding: 17px;
+  padding: 14px 16px;
   margin: 14px 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--surface);
+}
+.review-finding.selected {
+  border-color: var(--selected-border);
 }
 .review-finding.sent {
   background: var(--surface-soft);
@@ -1132,7 +1135,15 @@ h1 {
   color: var(--text);
 }
 .review-finding input {
-  accent-color: var(--border);
+  accent-color: var(--brand);
+}
+/* With nothing selected, the send button says what to do instead of
+   looking like a dimmed action. */
+.button.review-send[data-empty]:disabled {
+  border: 1px dashed var(--border-dashed);
+  background: transparent;
+  color: var(--muted);
+  opacity: 1;
 }
 .priority {
   background: var(--warning-soft);
@@ -1378,9 +1389,6 @@ h1 {
 }
 .review-dialog .diff-viewer {
   height: min(390px, 40vh);
-}
-.review-finding {
-  border-left: 3px solid var(--selected-border);
 }
 @media (max-width: 1150px) {
   .toolbar {

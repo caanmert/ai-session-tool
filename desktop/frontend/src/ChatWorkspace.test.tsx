@@ -1377,9 +1377,16 @@ describe("graphical conversations", () => {
     await screen.findByText("Handle failure");
     await userEvent.click(screen.getByRole("button", { name: "app.txt:1" }));
     expect(screen.getByText("+after").parentElement).toHaveClass("focused");
+    // Until a finding is ticked, the button says what to do.
+    expect(
+      screen.getByRole("button", { name: "Select findings to send to Codex" }),
+    ).toBeDisabled();
     await userEvent.click(screen.getByLabelText("Select Handle failure"));
+    expect(screen.getByText("Handle failure").closest("article")).toHaveClass(
+      "selected",
+    );
     await userEvent.click(
-      screen.getByRole("button", { name: "Send 1 findings to Codex" }),
+      screen.getByRole("button", { name: "Send 1 finding to Codex" }),
     );
     expect(backend.SendReviewFindings).toHaveBeenCalledWith("review", [
       "finding",
