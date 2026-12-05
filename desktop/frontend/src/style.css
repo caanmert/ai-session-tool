@@ -780,7 +780,7 @@ h1 {
   width: 13px;
   height: 13px;
   border: 2px solid var(--border);
-  border-top-color: var(--border);
+  border-top-color: var(--muted);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
