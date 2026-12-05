@@ -1098,6 +1098,37 @@ describe("graphical conversations", () => {
       expect(backend.SendChat).toHaveBeenCalledWith("chat", "入力中"),
     );
   });
+  it("asks before sending a message that looks like it holds a secret", async () => {
+    show();
+    const box = screen.getByLabelText("Message agent");
+    await userEvent.type(
+      box,
+      "Use the key ghp_abcdefghijklmnopqrstuvwxyz0123456789AB",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "This message may contain a secret",
+    });
+    // The match is named and mostly hidden; nothing has been sent.
+    expect(within(dialog).getByText("GitHub token")).toBeVisible();
+    expect(within(dialog).getByText("ghp_••••••••")).toBeVisible();
+    expect(backend.SendChat).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Edit message" }),
+    );
+    expect(box).toHaveValue(
+      "Use the key ghp_abcdefghijklmnopqrstuvwxyz0123456789AB",
+    );
+    expect(backend.SendChat).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Send anyway" }),
+    );
+    expect(backend.SendChat).toHaveBeenCalledWith(
+      "chat",
+      "Use the key ghp_abcdefghijklmnopqrstuvwxyz0123456789AB",
+    );
+  });
   it("sends a message once and uses current server state after a late acknowledgement", async () => {
     let finish!: () => void;
     backend.SendChat = vi.fn(

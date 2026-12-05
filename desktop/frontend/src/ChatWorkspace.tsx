@@ -27,6 +27,7 @@ import Popover from "./ui/Popover";
 import { revealAround } from "./ui/Foldable";
 import { useNarrow } from "./ui/useNarrow";
 import ChangesDialog from "./chat/ChangesDialog";
+import { findSecrets, type SecretMatch } from "./chat/secrets";
 import CompareDialog from "./chat/CompareDialog";
 import ModePicker from "./chat/ModePicker";
 import WebSearchPicker from "./chat/WebSearchPicker";
@@ -574,8 +575,17 @@ export default function ChatWorkspace({
       setWorking(false);
     }
   }
-  async function send() {
+  // A message that looks like it holds a secret waits for a second look.
+  const [secrets, setSecrets] = useState<SecretMatch[]>();
+  async function send(checked = false) {
     if (!prompt.trim() || settingsOperation.current) return;
+    if (!checked) {
+      const found = findSecrets(prompt);
+      if (found.length) {
+        setSecrets(found);
+        return;
+      }
+    }
     if (busy) {
       // While the agent works, Enter queues the message for the turn's end.
       if (attachments.images.length) {
@@ -1378,6 +1388,38 @@ export default function ChatWorkspace({
           />
         )}
       </div>
+      {secrets && (
+        <ConfirmDialog
+          title="This message may contain a secret"
+          confirmLabel="Send anyway"
+          cancelLabel="Edit message"
+          onCancel={() => {
+            setSecrets(undefined);
+            setTimeout(() => input.current?.focus());
+          }}
+          onConfirm={() => {
+            setSecrets(undefined);
+            void send(true);
+          }}
+        >
+          <p>
+            Everything in the message is sent to {toolLabel(state.tool)}. These
+            look like credentials:
+          </p>
+          <ul className="restore-list">
+            {secrets.map((secret) => (
+              <li key={secret.kind + secret.preview}>
+                <code>{secret.preview}</code>
+                <small>{secret.kind}</small>
+              </li>
+            ))}
+          </ul>
+          <p>
+            Remove or replace them unless the agent really needs them. Nothing
+            has been sent yet.
+          </p>
+        </ConfirmDialog>
+      )}
       {restoring && (
         <ConfirmDialog
           title={
