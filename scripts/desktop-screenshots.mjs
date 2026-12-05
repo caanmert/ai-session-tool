@@ -1242,7 +1242,8 @@ try {
   });
   if (Object.values(usageOverflow).some(Boolean))
     throw Error(`Usage limits overflow: ${JSON.stringify(usageOverflow)}`);
-  // The narrow sidebar keeps every page reachable at the smallest window.
+  // The narrow sidebar keeps every destination reachable at the smallest
+  // window, with Usage and Settings in the top bar.
   await page.keyboard.press("ControlOrMeta+b");
   await page.locator(".sidebar.rail").waitFor();
   await checkContrast();
@@ -1262,14 +1263,19 @@ try {
       }),
       pages: sidebar.querySelectorAll(".sidebar-nav button").length,
       conversations: sidebar.querySelectorAll(".rail-session").length,
+      topActions: [...document.querySelectorAll(".top-actions button")].map(
+        (button) => button.getBoundingClientRect().right <= innerWidth,
+      ),
     };
   });
   if (
     railLayout.width > 60 ||
     railLayout.body ||
     railLayout.clipped ||
-    railLayout.pages !== 7 ||
-    railLayout.conversations < 1
+    railLayout.pages !== 3 ||
+    railLayout.conversations < 1 ||
+    railLayout.topActions.length !== 2 ||
+    !railLayout.topActions.every(Boolean)
   )
     throw Error(`Narrow sidebar layout: ${JSON.stringify(railLayout)}`);
   await page.getByRole("button", { name: "Expand sidebar" }).click();

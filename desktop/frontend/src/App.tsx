@@ -47,7 +47,7 @@ function boardSummary(chats: ChatState[]) {
   if (!chats.length) return "Open conversations appear here, grouped by state.";
   const count = (...statuses: string[]) =>
     chats.filter((chat) => statuses.includes(chat.status)).length;
-  return `${count("running", "stopping")} working · ${count("waiting")} need you · ${chats.length} open`;
+  return `${count("running", "stopping")} running · ${count("waiting")} need you · ${chats.length} open`;
 }
 
 type AgentChoice = ToolName | "both" | "pipeline";
@@ -1083,6 +1083,16 @@ export default function App() {
         }}
         onAddProject={() => void pickProject()}
         onSearch={() => setShowPalette(true)}
+        usage={usage.overview?.agents}
+        page={activeChat ? "" : page}
+        onUsage={() => {
+          setActiveChat("");
+          setPage("usage");
+        }}
+        onSettings={() => {
+          setActiveChat("");
+          setPage("settings");
+        }}
       />
       <Sidebar
         view={otherPage ? page : activeChat ? "chat" : "history"}
@@ -1095,10 +1105,6 @@ export default function App() {
         rail={rail}
         folded={folded}
         onFold={fold}
-        onSettings={() => {
-          setActiveChat("");
-          setPage("settings");
-        }}
         onBoard={() => {
           setActiveChat("");
           setPage("board");
@@ -1114,11 +1120,6 @@ export default function App() {
         }}
         onNew={openNew}
         onHistory={showHistory}
-        onRuns={() => {
-          setActiveChat("");
-          setShowRuns(true);
-        }}
-        onSaved={() => setShowLibrary(true)}
         onSelectChat={(id) => {
           setShowRuns(false);
           setActiveChat(id);
@@ -1132,36 +1133,56 @@ export default function App() {
       >
         {!activeChat && (
           <header className="workspace-header">
-            <h1>
-              {page === "settings"
-                ? "Settings"
-                : page === "usage"
-                  ? "Usage"
-                  : page === "github"
-                    ? "Issues and pull requests"
-                    : page === "board"
-                      ? "Agents board"
-                      : showRuns
-                        ? "Parallel runs"
-                        : project
-                          ? currentProject?.name || basename(project)
-                          : "Your conversations"}
-            </h1>
-            <p title={project}>
-              {page === "settings"
-                ? "Appearance, agents and shortcuts for this Mac."
-                : page === "usage"
-                  ? "Each agent's plan limits and when they reset, and how much the agents worked in ais."
-                  : page === "github"
-                    ? "Open issues and pull requests on GitHub. Start a task from an issue."
-                    : page === "board"
-                      ? boardSummary(chats)
-                      : showRuns
-                        ? project ||
-                          "Launch independent tasks and review their changes."
-                        : project ||
-                          "Every conversation. Every project. One place to pick up where you left off."}
-            </p>
+            <div className="workspace-title">
+              <h1>
+                {page === "settings"
+                  ? "Settings"
+                  : page === "usage"
+                    ? "Usage"
+                    : page === "github"
+                      ? "Issues and pull requests"
+                      : page === "board"
+                        ? "Agents board"
+                        : showRuns
+                          ? "Parallel runs"
+                          : project
+                            ? currentProject?.name || basename(project)
+                            : "Your conversations"}
+              </h1>
+              <p title={project}>
+                {page === "settings"
+                  ? "Appearance, agents and shortcuts for this Mac."
+                  : page === "usage"
+                    ? "Each agent's plan limits and when they reset, and how much the agents worked in ais."
+                    : page === "github"
+                      ? "Open issues and pull requests on GitHub. Start a task from an issue."
+                      : page === "board"
+                        ? boardSummary(chats)
+                        : showRuns
+                          ? project ||
+                            "Launch independent tasks and review their changes."
+                          : project ||
+                            "Every conversation. Every project. One place to pick up where you left off."}
+              </p>
+            </div>
+            {page === "board" && (
+              <button
+                className="button secondary"
+                onClick={() => setShowRuns(true)}
+              >
+                <Icon name="branch" size={15} />
+                Parallel runs
+              </button>
+            )}
+            {page === "history" && (
+              <button
+                className="button secondary"
+                onClick={() => setShowLibrary(true)}
+              >
+                <Icon name="folder" size={15} />
+                Saved work
+              </button>
+            )}
           </header>
         )}
         <HistoryFilters {...history} />

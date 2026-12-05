@@ -616,6 +616,8 @@ describe("desktop workflows", () => {
   it("opens the command palette with ⌘K and jumps to a saved conversation without starting an agent", async () => {
     render(<App />);
     await screen.findByRole("heading", { name: "Retry webhook delivery" });
+    // Parallel runs opens from the Agents board.
+    await userEvent.click(screen.getByRole("button", { name: /Agents board/ }));
     await userEvent.click(
       screen.getByRole("button", { name: "Parallel runs" }),
     );
@@ -1236,10 +1238,8 @@ describe("desktop workflows", () => {
       });
       expect(newTask).not.toHaveTextContent("New task");
       expect(window.localStorage.getItem("ais:sidebar-rail:v1")).toBe("true");
-      // Every page is still one click away.
-      await userEvent.click(
-        within(sidebar()).getByRole("button", { name: "Settings" }),
-      );
+      // Settings is still one click away, in the top bar.
+      await userEvent.click(screen.getByRole("button", { name: "Settings" }));
       expect(
         screen.getByRole("heading", { name: "Settings", level: 1 }),
       ).toBeVisible();

@@ -145,9 +145,6 @@ test("the sidebar sums up each agent and opens the page", async () => {
       canStart
       onNew={vi.fn()}
       onHistory={vi.fn()}
-      onRuns={vi.fn()}
-      onSaved={vi.fn()}
-      onSettings={vi.fn()}
       onBoard={vi.fn()}
       onIssues={vi.fn()}
       usage={[claude(), codex()]}
@@ -166,8 +163,7 @@ test("the sidebar sums up each agent and opens the page", async () => {
     }),
   ).toBeVisible();
   await userEvent.click(claudeGlance);
-  await userEvent.click(screen.getByRole("button", { name: "Usage" }));
-  expect(open).toHaveBeenCalledTimes(2);
+  expect(open).toHaveBeenCalledTimes(1);
 });
 
 test("reset times read naturally", () => {
