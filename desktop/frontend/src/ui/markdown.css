@@ -230,3 +230,41 @@
   background: var(--brand);
   color: var(--on-brand);
 }
+
+/* Callouts: GitHub alerts and bold "Note:" / "Warning:" paragraphs. The
+   label is text with an icon, so the kind never relies on color. */
+.callout {
+  margin: 12px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--sidebar);
+}
+.callout-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+.callout-body > :last-child {
+  margin-bottom: 0;
+}
+.callout-important,
+.callout-warning {
+  border-color: var(--warning-border);
+  background: var(--warning-tint);
+}
+.callout-important .callout-label,
+.callout-warning .callout-label {
+  color: var(--warning-text);
+}
+.callout-caution {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.callout-caution .callout-label {
+  color: var(--danger-text);
+}

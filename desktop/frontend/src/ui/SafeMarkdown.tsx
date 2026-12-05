@@ -9,6 +9,7 @@ import Markdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import Icon from "../Icon";
+import remarkCallouts, { calloutKind, calloutLabels } from "./callouts";
 import Foldable from "./Foldable";
 
 // Plain text of a rendered code block, for copying.
@@ -68,7 +69,8 @@ function CodeBlock({ children }: { children?: ReactNode }) {
  * Agent and transcript text. Rendered without active HTML, links or remote
  * images: links become plain text and images a placeholder. Tables, task
  * lists and strikethrough are supported, and fenced code is highlighted when
- * its language is named.
+ * its language is named. GitHub alerts and paragraphs that open with a bold
+ * "Note:" or "Warning:" become labelled callouts.
  */
 export const SafeMarkdown = memo(function SafeMarkdown({
   text,
@@ -79,7 +81,7 @@ export const SafeMarkdown = memo(function SafeMarkdown({
 }) {
   return (
     <Markdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={[remarkGfm, remarkCallouts]}
       rehypePlugins={[[rehypeHighlight, { detect: false }]]}
       components={{
         a: ({ children }) => (
@@ -97,6 +99,24 @@ export const SafeMarkdown = memo(function SafeMarkdown({
             {checked && <Icon name="check" size={10} />}
           </span>
         ),
+        // Callouts are marked by the remark plugin; any other aside is
+        // rendered as plain content.
+        aside: ({ className, children }) => {
+          const kind = calloutKind(className);
+          if (!kind) return <div>{children}</div>;
+          return (
+            <div className={`callout callout-${kind}`} role="note">
+              <span className="callout-label">
+                <Icon
+                  name={kind === "note" || kind === "tip" ? "info" : "alert"}
+                  size={13}
+                />
+                {calloutLabels[kind]}
+              </span>
+              <div className="callout-body">{children}</div>
+            </div>
+          );
+        },
         table: ({ children }) => (
           <div className="table-scroll">
             <table>{children}</table>

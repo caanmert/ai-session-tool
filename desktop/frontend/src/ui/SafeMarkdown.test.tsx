@@ -67,3 +67,78 @@ test("keeps provider output inert: no links, images, scripts or raw HTML", () =>
   expect(screen.getByText("docs")).toHaveClass("transcript-link");
   expect(screen.getByText("[Image omitted]")).toBeVisible();
 });
+
+test("turns GitHub alerts into labelled callouts", () => {
+  render(
+    <SafeMarkdown
+      text={[
+        "> [!WARNING]",
+        "> Declined cards are still retried.",
+        "",
+        "> [!note]",
+        "> Lower case works too.",
+        "",
+        "> [!TIP] The marker needs a line of its own, as on GitHub.",
+        "",
+        "> A plain quote stays a quote.",
+      ].join("\n")}
+    />,
+  );
+  const [warning, note] = screen.getAllByRole("note");
+  expect(warning).toHaveClass("callout-warning");
+  expect(within(warning).getByText("Warning")).toBeVisible();
+  expect(warning).toHaveTextContent("Declined cards are still retried.");
+  expect(warning).not.toHaveTextContent("[!WARNING]");
+  expect(note).toHaveClass("callout-note");
+  expect(note).toHaveTextContent("Lower case works too.");
+  expect(screen.getAllByRole("note")).toHaveLength(2);
+  for (const quote of [
+    "A plain quote stays a quote.",
+    "[!TIP] The marker needs a line of its own, as on GitHub.",
+  ])
+    expect(screen.getByText(quote).closest("blockquote")).not.toBeNull();
+});
+
+test("turns paragraphs that open with a bold Note or Warning into callouts", () => {
+  render(
+    <SafeMarkdown
+      text={[
+        "**Note:** The key is kept for a day.",
+        "",
+        "**Warning**: run the migration first.",
+        "",
+        "Some **note:** in the middle stays a paragraph.",
+        "",
+        "**Note:**",
+        "",
+        "- **Warning:** inside a list stays as written.",
+      ].join("\n")}
+    />,
+  );
+  const notes = screen.getAllByRole("note");
+  expect(notes).toHaveLength(2);
+  expect(notes[0]).toHaveClass("callout-note");
+  const body = (note: HTMLElement) => note.querySelector(".callout-body");
+  // The bold word becomes the label, so it is not repeated in the body.
+  expect(within(notes[0]).getByText("Note")).toBeVisible();
+  expect(body(notes[0])).toHaveTextContent(/^The key is kept for a day\.$/);
+  expect(notes[1]).toHaveClass("callout-warning");
+  expect(body(notes[1])).toHaveTextContent(/^run the migration first\.$/);
+  // A bold word alone, mid-sentence or in a list is left as the agent wrote it.
+  expect(screen.getByText("note:").tagName).toBe("STRONG");
+  expect(screen.getByText("Note:").tagName).toBe("STRONG");
+  expect(screen.getByText("Warning:").closest("li")).not.toBeNull();
+});
+
+test("callouts stay inert like the rest of the text", () => {
+  const { container } = render(
+    <SafeMarkdown
+      text={
+        "> [!CAUTION]\n> See [the docs](https://example.com) ![x](https://example.com/x.png) <b>bold</b>"
+      }
+    />,
+  );
+  const caution = screen.getByRole("note");
+  expect(caution).toHaveClass("callout-caution");
+  expect(container.querySelector("a, img, b")).toBeNull();
+});

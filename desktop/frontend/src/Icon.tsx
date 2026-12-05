@@ -76,6 +76,12 @@ const paths = {
       <path d="M14 3v5h5" />
     </>
   ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5m0-8v.01" />
+    </>
+  ),
   alert: (
     <>
       <path d="M12 4 2.5 20h19L12 4Z" />

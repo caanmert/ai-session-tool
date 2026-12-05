@@ -178,6 +178,32 @@
   color: var(--muted);
 }
 
+/* Agent replies read at a comfortable measure (about 80 characters); code
+   blocks and tables keep the full column. */
+.chat-message.assistant
+  .markdown
+  > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, .callout) {
+  max-width: 40em;
+}
+/* The first paragraph of a longer reply is usually the answer. */
+.chat-message.assistant .markdown > p:first-child:not(:only-child) {
+  font-size: var(--text-lg);
+}
+/* The page owns the large type: an agent's top headings become section
+   labels, and the rest bold text. Issue and PR bodies keep theirs. */
+.chat-message.assistant .markdown :is(h1, h2) {
+  margin: 18px 0 6px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.chat-message.assistant .markdown :is(h3, h4, h5, h6) {
+  margin: 14px 0 4px;
+  font-size: var(--text-base);
+}
+
 .show-earlier {
   display: flex;
   align-items: baseline;
