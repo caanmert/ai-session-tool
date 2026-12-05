@@ -10,6 +10,7 @@ import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import Icon from "../Icon";
 import remarkCallouts, { calloutKind, calloutLabels } from "./callouts";
+import { InlineCode, remarkInlineCode } from "./fileChips";
 import Foldable from "./Foldable";
 
 // Plain text of a rendered code block, for copying.
@@ -81,7 +82,7 @@ export const SafeMarkdown = memo(function SafeMarkdown({
 }) {
   return (
     <Markdown
-      remarkPlugins={[remarkGfm, remarkCallouts]}
+      remarkPlugins={[remarkGfm, remarkCallouts, remarkInlineCode]}
       rehypePlugins={[[rehypeHighlight, { detect: false }]]}
       components={{
         a: ({ children }) => (
@@ -89,6 +90,13 @@ export const SafeMarkdown = memo(function SafeMarkdown({
         ),
         img: () => <span className="image-note">{imageNote}</span>,
         pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+        // Inline code may name a changed file; see ChangedFilesContext.
+        code: ({ className, children }) =>
+          /\binline\b/.test(className || "") ? (
+            <InlineCode>{children}</InlineCode>
+          ) : (
+            <code className={className}>{children}</code>
+          ),
         // Task list boxes show state only; they are not controls.
         input: ({ checked }) => (
           <span

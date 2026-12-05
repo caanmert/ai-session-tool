@@ -268,3 +268,44 @@
 .callout-caution .callout-label {
   color: var(--danger-text);
 }
+
+/* A changed file named in an agent reply: opens its diff. */
+.file-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.5;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+.file-chip:hover {
+  background: var(--surface-hover);
+}
+.markdown .file-chip code {
+  padding: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.file-chip-status,
+.file-chip-stats {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.file-chip-stats {
+  display: inline-flex;
+  gap: 4px;
+}
+.file-chip-stats .add {
+  color: var(--diff-add-text);
+}
+.file-chip-stats .del {
+  color: var(--diff-del-text);
+}

@@ -12,6 +12,7 @@ import AgentMark from "./AgentMark";
 import Icon from "./Icon";
 import MessageList from "./chat/MessageList";
 import { SafeMarkdown } from "./ui/SafeMarkdown";
+import { ChangedFilesContext, changedFiles } from "./ui/fileChips";
 import DetailsPanel, { useChanges } from "./chat/DetailsPanel";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import { useFileMentions } from "./chat/FileMentions";
@@ -337,6 +338,15 @@ export default function ChatWorkspace({
   );
   const [turnDiff, setTurnDiff] = useState<Checkpoint>();
   const [turnFile, setTurnFile] = useState("");
+  // A file chip in an agent reply opens that file's uncommitted changes.
+  const [fileDiff, setFileDiff] = useState("");
+  const changedFileChips = useMemo(
+    () =>
+      changes.summary?.available
+        ? changedFiles(changes.summary.files, setFileDiff)
+        : undefined,
+    [changes.summary],
+  );
   // Puts text in the message box after what is already there.
   function draftAppend(text: string) {
     updatePrompt(prompt.trim() ? `${prompt.trimEnd()}\n\n${text}` : text);
@@ -855,16 +865,18 @@ export default function ChatWorkspace({
               <small>{earlier} not shown</small>
             </button>
           )}
-          <MessageList
-            tool={state.tool}
-            project={state.project}
-            busy={busy}
-            onReuse={reuse}
-            checkpoints={checkpointsByMessage}
-            onRestore={askRestore}
-            onTurnDiff={state.review ? undefined : setTurnDiff}
-            messages={hiddenHere > 0 ? listed.slice(hiddenHere) : listed}
-          />
+          <ChangedFilesContext.Provider value={changedFileChips}>
+            <MessageList
+              tool={state.tool}
+              project={state.project}
+              busy={busy}
+              onReuse={reuse}
+              checkpoints={checkpointsByMessage}
+              onRestore={askRestore}
+              onTurnDiff={state.review ? undefined : setTurnDiff}
+              messages={hiddenHere > 0 ? listed.slice(hiddenHere) : listed}
+            />
+          </ChangedFilesContext.Provider>
           {state.review?.complete && (
             <div className="review-findings">
               <div className="eyebrow">REVIEW RESULTS</div>
@@ -1461,6 +1473,17 @@ export default function ChatWorkspace({
             setTurnDiff(undefined);
             setTurnFile("");
           }}
+        />
+      )}
+      {fileDiff && (
+        <ChangesDialog
+          title="Uncommitted changes"
+          note={`${state.project} · compared with the last commit · read-only`}
+          load={() => api.ChatDiff(state.id)}
+          empty="No uncommitted changes."
+          file={fileDiff}
+          onFile={setFileDiff}
+          onClose={() => setFileDiff("")}
         />
       )}
       {showDetails && (
