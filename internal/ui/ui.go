@@ -107,8 +107,10 @@ func terminal(w io.Writer) (tty bool, width int) {
 // Palette. Each color adapts to light and dark terminal backgrounds.
 var (
 	colorClaude = lipgloss.AdaptiveColor{Light: "#C15F3C", Dark: "#D97757"}
-	colorCodex  = lipgloss.AdaptiveColor{Light: "#0E8A6D", Dark: "#3CC9A4"}
-	colorUser   = lipgloss.AdaptiveColor{Light: "#2563EB", Dark: "#7AA2F7"}
+	// Codex is the desktop app's Codex blue; your own prompts are neutral so
+	// they don't share it.
+	colorCodex  = lipgloss.AdaptiveColor{Light: "#2257B0", Dark: "#74AEFF"}
+	colorUser   = lipgloss.AdaptiveColor{Light: "#3D4249", Dark: "#C9CDD3"}
 	colorID     = lipgloss.AdaptiveColor{Light: "#0369A1", Dark: "#7DCFFF"}
 	colorBranch = lipgloss.AdaptiveColor{Light: "#7C3AED", Dark: "#BB9AF7"}
 	colorFaint  = lipgloss.AdaptiveColor{Light: "#8A8F98", Dark: "#6E7681"}
