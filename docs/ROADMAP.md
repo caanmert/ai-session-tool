@@ -48,6 +48,28 @@ Start with monitoring and review. Refine launch and stop interactions before
 adding them; show their effects and preserve task work. Integration remains a
 deliberate user action, with no automatic commit or merge.
 
+## Decided: one model for isolated work
+
+Work that runs apart from the project is an in-app conversation in a work copy:
+a Git worktree and branch from the project's committed revision, kept in the
+app's data folder ([#131](https://github.com/caanmert/ai-session-tool/issues/131)).
+"Work in a separate copy", "Both, compared" and parallel runs all use it, with
+the same review, bring-back and removal controls and the same words. Orchestration
+([#132](https://github.com/caanmert/ai-session-tool/issues/132)) builds on it.
+
+- [#162](https://github.com/caanmert/ai-session-tool/issues/162): parallel runs
+  start grouped conversations in work copies, filterable on the Agents board.
+- [#163](https://github.com/caanmert/ai-session-tool/issues/163): the desktop app
+  stops starting tmux runs; `ais run` keeps them in the CLI, and older runs stay
+  reachable.
+- [#164](https://github.com/caanmert/ai-session-tool/issues/164): "Both, compared"
+  uses the shared work-copy records.
+- [#165](https://github.com/caanmert/ai-session-tool/issues/165): one list of work
+  copies with their size and state, and safe removal.
+
+The section above describes the tmux-based runs page as built. New desktop work
+on parallel tasks follows this model instead.
+
 ## Now: an everyday agent workspace
 
 [#30](https://github.com/caanmert/ai-session-tool/issues/30) gathers the redesign
