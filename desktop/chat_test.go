@@ -166,7 +166,7 @@ func TestAgentProcess(t *testing.T) {
 		require(str(turnRequest["method"]) == "turn/start", "expected turn start")
 		if mode == "pipeline" {
 			text := str(object(array(object(turnRequest["params"])["input"])[0])["text"])
-			planning := strings.HasPrefix(text, "Plan this task.") && str(params["sandbox"]) == "read-only"
+			planning := (strings.HasPrefix(text, "Plan this task.") || strings.HasPrefix(text, "Split this task into parts")) && str(params["sandbox"]) == "read-only"
 			building := strings.HasPrefix(text, "Implement this plan.") && strings.Contains(text, "EDITED") && str(params["sandbox"]) == "workspace-write"
 			require(planning || building, "a guided task plans read-only, or builds the edited plan")
 		}
@@ -305,7 +305,7 @@ func TestAgentProcess(t *testing.T) {
 				require(str(object(response["updatedInput"])["content"]) == "example", "must preserve tool input")
 			}
 		}
-		if mode == "pipeline" && strings.HasPrefix(str(content), "Plan this task.") {
+		if mode == "pipeline" && (strings.HasPrefix(str(content), "Plan this task.") || strings.HasPrefix(str(content), "Split this task into parts")) {
 			require(strings.Contains(cliArgs, "--permission-mode plan"), "a plan is made in plan mode")
 			emit(map[string]any{"type": "control_request", "request_id": "leave-plan", "request": map[string]any{"subtype": "can_use_tool", "tool_name": "ExitPlanMode", "input": map[string]any{"plan": "1. Add retries\n2. Test them"}}})
 			response := object(object(read()["response"])["response"])
