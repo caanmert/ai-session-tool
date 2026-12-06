@@ -5,6 +5,7 @@ import { api, errorText, toolLabel, type ChatState } from "../api";
 import { conversationStatus } from "../chat/conversation";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { plural } from "../ui/format";
+import { partReview, reviewable } from "./partReview";
 import { checkFailed, checkWords, useRunChecks } from "./useRunChecks";
 
 const busy = (chat: ChatState) =>
@@ -70,10 +71,13 @@ export function overlaps(changes: Record<string, string[]>) {
 export default function RunSummary({
   run,
   chats,
+  reviews = [],
   onOpen,
 }: {
   run: string;
   chats: ChatState[];
+  /** Review conversations of the parts, by the other agent. */
+  reviews?: ChatState[];
   onOpen: (id: string) => void;
 }) {
   const [changes, setChanges] = useState<Record<string, Changes>>({});
@@ -83,6 +87,8 @@ export default function RunSummary({
   const [result, setResult] = useState("");
   const [limitError, setLimitError] = useState<Record<string, string>>({});
   const [starting, setStarting] = useState(false);
+  const [askReview, setAskReview] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const checks = useRunChecks(chats);
   // Read again when a part starts or stops working.
   const states = chats.map((chat) => `${chat.id}:${chat.status}`).join();
@@ -125,6 +131,9 @@ export default function RunSummary({
       read[chat.id] = change.files;
   }
   const clashes = overlaps(read);
+  const reviewOf = Object.fromEntries(
+    chats.map((chat) => [chat.id, partReview(chat, reviews)]),
+  );
   const titleOf = (id: string) =>
     chats.find((chat) => chat.id === id)?.title || "another part";
   const ready = chats.filter((chat) => {
@@ -137,7 +146,8 @@ export default function RunSummary({
       change.files.length > 0 &&
       !clashes[chat.id] &&
       !chat.copy?.brought &&
-      !checkFailed(checks.checks[chat.id])
+      !checkFailed(checks.checks[chat.id]) &&
+      !reviewOf[chat.id]?.blocking
     );
   });
   const running = chats.filter(busy).length;
@@ -145,6 +155,41 @@ export default function RunSummary({
   const finished = chats.filter(
     (chat) => !busy(chat) && !waiting(chat) && chat.copy,
   );
+
+  const toReview = finished.filter((chat) => {
+    const change = changes[chat.id];
+    return (
+      change &&
+      "files" in change &&
+      change.files.length > 0 &&
+      !chat.copy?.brought &&
+      reviewable(reviewOf[chat.id])
+    );
+  });
+  const other = (chat: ChatState) =>
+    toolLabel(chat.tool === "codex" ? "claude" : "codex");
+
+  async function review() {
+    setReviewing(true);
+    const failed: string[] = [];
+    let started = 0;
+    for (const chat of toReview) {
+      try {
+        const draft = await api.PrepareReview(chat.id);
+        await api.StartReview(draft.id);
+        started++;
+      } catch (e) {
+        failed.push(`${chat.title || "A part"}: ${errorText(e)}`);
+      }
+    }
+    setReviewing(false);
+    setAskReview(false);
+    setResult(
+      [started ? `Started ${plural(started, "review")}.` : "", ...failed]
+        .filter(Boolean)
+        .join(" "),
+    );
+  }
 
   async function lift(chat: ChatState) {
     try {
@@ -258,12 +303,24 @@ export default function RunSummary({
             </button>
           </>
         )}
+        <button
+          className="button secondary"
+          disabled={!toReview.length || reviewing}
+          onClick={() => setAskReview(true)}
+        >
+          {reviewing
+            ? "Starting reviews…"
+            : toReview.length
+              ? `Review ${plural(toReview.length, "part")} with the other agent…`
+              : "No part to review"}
+        </button>
       </div>
       <ul>
         {chats.map((chat) => {
           const change = changes[chat.id];
           const clash = clashes[chat.id];
           const limit = limitWords(chat);
+          const verdict = reviewOf[chat.id];
           return (
             <li key={chat.id}>
               <button className="run-part" onClick={() => onOpen(chat.id)}>
@@ -327,6 +384,19 @@ export default function RunSummary({
                 {checks.sent[chat.id] && checks.sent[chat.id] !== "sent" && (
                   <small role="alert">{checks.sent[chat.id]}</small>
                 )}
+                {verdict && (
+                  <small
+                    className={`run-part-review ${verdict.blocking ? "blocking" : ""}`}
+                  >
+                    {verdict.words}
+                    <button
+                      className="text-button"
+                      onClick={() => onOpen(verdict.chat.id)}
+                    >
+                      Open review
+                    </button>
+                  </small>
+                )}
               </span>
               {clash && (
                 <p className="run-part-clash">
@@ -346,6 +416,30 @@ export default function RunSummary({
         <p className="run-summary-result" role="status">
           {result}
         </p>
+      )}
+      {askReview && (
+        <ConfirmDialog
+          title={`Review ${plural(toReview.length, "part")}?`}
+          confirmLabel={`Send ${plural(toReview.length, "part")} for review`}
+          cancelLabel="Cancel"
+          busy={reviewing}
+          onCancel={() => setAskReview(false)}
+          onConfirm={() => void review()}
+        >
+          <p>
+            Each part&apos;s changes go to the other agent, which reports
+            findings without changing anything. This uses that agent&apos;s
+            account. You choose which findings go back to a part.
+          </p>
+          <ul className="restore-list">
+            {toReview.map((chat) => (
+              <li key={chat.id}>
+                <code>{chat.title || chat.copy?.branch}</code>
+                <small>reviewed by {other(chat)}</small>
+              </li>
+            ))}
+          </ul>
+        </ConfirmDialog>
       )}
       {confirming && (
         <ConfirmDialog
