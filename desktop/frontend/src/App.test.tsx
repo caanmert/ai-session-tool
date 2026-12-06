@@ -617,10 +617,10 @@ describe("desktop workflows", () => {
   it("opens the command palette with ⌘K and jumps to a saved conversation without starting an agent", async () => {
     render(<App />);
     await screen.findByRole("heading", { name: "Retry webhook delivery" });
-    // Parallel runs opens from the Agents board.
+    // Terminal runs opens from the Agents board.
     await userEvent.click(screen.getByRole("button", { name: /Agents board/ }));
     await userEvent.click(
-      screen.getByRole("button", { name: "Parallel runs" }),
+      screen.getByRole("button", { name: "Terminal runs" }),
     );
     await screen.findByText("No runs yet");
     fireEvent.keyDown(document, { key: "k", metaKey: true });
@@ -654,7 +654,7 @@ describe("desktop workflows", () => {
     });
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     expect(
-      within(palette).getByRole("option", { name: /Parallel runs/ }),
+      within(palette).getByRole("option", { name: /Terminal runs/ }),
     ).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{Enter}");
     await screen.findByText("No runs yet");

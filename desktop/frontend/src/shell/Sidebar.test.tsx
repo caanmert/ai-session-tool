@@ -111,9 +111,9 @@ test("the narrow sidebar keeps every destination, agent and conversation reachab
   ).toHaveAttribute("title", "New task (⌘N)");
   for (const name of ["History", "Issues & PRs"])
     expect(within(sidebar).getByRole("button", { name })).toBeVisible();
-  // Usage and Settings live in the top bar, Parallel runs on the board and
+  // Usage and Settings live in the top bar, Terminal runs on the board and
   // Saved work on History.
-  for (const name of ["Usage", "Parallel runs", "Saved work", "Settings"])
+  for (const name of ["Usage", "Terminal runs", "Saved work", "Settings"])
     expect(within(sidebar).queryByRole("button", { name })).toBeNull();
   // A conversation waiting for you is counted on the board.
   expect(

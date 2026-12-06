@@ -152,10 +152,10 @@ try {
     };
   }, mode);
   await page.goto(process.argv[2] || "http://127.0.0.1:5183");
-  // Parallel runs opens from the Agents board.
+  // Terminal runs opens from the Agents board.
   await page.getByRole("button", { name: /^Agents board/ }).click();
   await page
-    .getByRole("button", { name: "Parallel runs", exact: true })
+    .getByRole("button", { name: "Terminal runs", exact: true })
     .click();
   await page
     .getByText("+  const key = crypto.randomUUID();", { exact: true })
@@ -195,10 +195,10 @@ try {
   await page.screenshot({ path: `${output}/desktop-runs-${mode}.png` });
   await page.setViewportSize({ width: 960, height: 640 });
   await page.reload();
-  // Parallel runs opens from the Agents board.
+  // Terminal runs opens from the Agents board.
   await page.getByRole("button", { name: /^Agents board/ }).click();
   await page
-    .getByRole("button", { name: "Parallel runs", exact: true })
+    .getByRole("button", { name: "Terminal runs", exact: true })
     .click();
   await page.getByRole("button", { name: /src\/checkout.ts/ }).click();
   await page
@@ -232,31 +232,12 @@ try {
   await page.getByRole("button", { name: "Stop agents" }).click();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.getByRole("button", { name: /src\/checkout.ts/ }).waitFor();
-  await page.getByRole("button", { name: "New parallel run" }).click();
-  await page
-    .getByLabel("Task 1", { exact: true })
-    .fill("Fix checkout\nKeep the API");
-  await page.getByLabel("Task 2", { exact: true }).fill("Add regression tests");
-  await checkContrast("Launch dialog");
-  await page.screenshot({ path: `${output}/desktop-run-launch-${mode}.png` });
-  await page
-    .getByRole("button", { name: "Launch 2 agents" })
-    .evaluate((button) => {
-      button.click();
-      button.click();
-    });
-  await page
-    .getByRole("heading", { name: "ais-new-fixture", exact: true })
-    .waitFor();
-  const calls = await page.evaluate(() => window.__aisRuns.launchCalls);
-  if (
-    calls.length !== 1 ||
-    calls[0].prompts[0] !== "Fix checkout\nKeep the API"
-  )
-    throw Error("Launch prompts or duplicate guard failed");
+  // Runs are started with ais run in the terminal; the page only watches.
+  if (await page.getByRole("button", { name: "New parallel run" }).count())
+    throw Error("The terminal runs page must not start runs");
   if (errors.length) throw Error(JSON.stringify(errors));
   console.log(
-    JSON.stringify({ engine, mode, layout, launchCalls: calls.length, contrastChecks, errors }),
+    JSON.stringify({ engine, mode, layout, contrastChecks, errors }),
   );
 } finally {
   await browser.close();

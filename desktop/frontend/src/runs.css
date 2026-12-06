@@ -475,3 +475,6 @@
   padding: 6px 8px;
   font-size: 11px;
 }
+.runs-refresh-note code {
+  font-family: var(--font-mono);
+}

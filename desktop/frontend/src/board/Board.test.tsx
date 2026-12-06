@@ -198,7 +198,7 @@ test("shows parallel-run tasks in the same columns, with process state and atten
     <Board tools={tools} chats={[]} onOpen={vi.fn()} onOpenRun={openRun} />,
   );
   const needs = await screen.findByRole("article", {
-    name: "Prompt task-1, parallel run task",
+    name: "Prompt task-1, terminal run task",
   });
   // Still running, and separately marked as wanting attention.
   expect(within(needs).getByText("Running")).toBeVisible();
@@ -209,7 +209,7 @@ test("shows parallel-run tasks in the same columns, with process state and atten
     .map((h) => h.textContent);
   expect(headings).toEqual(["Needs you1", "Running1", "Ready2"]);
   const done = screen.getByRole("article", {
-    name: "Prompt task-3, parallel run task",
+    name: "Prompt task-3, terminal run task",
   });
   expect(within(done).getByText("Finished")).toBeVisible();
   expect(runTaskState({ state: "exited", exitCode: 2 } as RunTaskStatus)).toBe(

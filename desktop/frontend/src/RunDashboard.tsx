@@ -4,7 +4,6 @@ import {
   errorText,
   toolLabel,
   type Project,
-  type Tool,
   type Run,
   type RunStatus,
   type RunPatch,
@@ -17,16 +16,10 @@ import { runTaskState } from "./board/runTasks";
 type Props = {
   project: string;
   projects: Project[];
-  tools: Tool[];
   /** A run task to show first, when arriving from the board. */
   focus?: { run: string; task: string };
 };
-export default function RunDashboard({
-  project,
-  projects,
-  tools,
-  focus,
-}: Props) {
+export default function RunDashboard({ project, projects, focus }: Props) {
   const [runs, setRuns] = useState<Run[]>([]);
   // A focused run may belong to another project, so show all projects for it.
   const [scope, setScope] = useState(focus ? "" : project);
@@ -41,7 +34,6 @@ export default function RunDashboard({
   const [loading, setLoading] = useState(true);
   const [patchLoading, setPatchLoading] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [showLaunch, setShowLaunch] = useState(false);
   const [stopTarget, setStopTarget] = useState<Run>();
   const [stopping, setStopping] = useState(false);
   const [copyNote, setCopyNote] = useState("");
@@ -158,7 +150,7 @@ export default function RunDashboard({
     }
   }
   return (
-    <section className="runs-workspace" aria-label="Parallel run dashboard">
+    <section className="runs-workspace" aria-label="Terminal runs">
       <div className="runs-toolbar">
         <label>
           Project{" "}
@@ -183,16 +175,16 @@ export default function RunDashboard({
               ))}
           </select>
         </label>
-        <span className="runs-refresh-note">Updates every 5 seconds</span>
+        <span className="runs-refresh-note">
+          Started with <code>ais run</code> in the terminal · updates every 5
+          seconds
+        </span>
         <button
           className="button subtle"
           disabled={loading}
           onClick={() => setRevision((n) => n + 1)}
         >
           Refresh now
-        </button>
-        <button className="button primary" onClick={() => setShowLaunch(true)}>
-          New parallel run
         </button>
       </div>
       {(error || statusError) && (
@@ -214,8 +206,9 @@ export default function RunDashboard({
             <div className="runs-empty">
               <h3>No runs yet</h3>
               <p>
-                Launch independent tasks in separate branches and worktrees, or
-                choose another project.
+                Runs you start with <code>ais run</code> in the terminal appear
+                here. To run tasks in parallel in the app, use New parallel run
+                on the Agents board.
               </p>
             </div>
           )}
@@ -437,28 +430,9 @@ export default function RunDashboard({
           )}
         </div>
       </div>
-      {showLaunch && (
-        <LaunchRun
-          project={scope}
-          projects={projects}
-          tools={tools}
-          onClose={() => setShowLaunch(false)}
-          onStarted={(run) => {
-            setScope("");
-            chooseRun(run.id);
-            setRuns((items) => [
-              run,
-              ...items.filter((item) => item.id !== run.id),
-            ]);
-            setShowLaunch(false);
-            setRevision((n) => n + 1);
-          }}
-          onPartial={() => setRevision((n) => n + 1)}
-        />
-      )}
       {stopTarget && (
         <RunDialog
-          title="Stop this parallel run?"
+          title="Stop this terminal run?"
           pending={stopping}
           onClose={() => setStopTarget(undefined)}
         >
@@ -538,206 +512,5 @@ function RunDialog({
       </header>
       {children}
     </dialog>
-  );
-}
-
-function LaunchRun({
-  project,
-  projects,
-  tools,
-  onClose,
-  onStarted,
-  onPartial,
-}: Props & {
-  onClose: () => void;
-  onStarted: (run: Run) => void;
-  onPartial: () => void;
-}) {
-  const [directory, setDirectory] = useState(
-    project || projects.find((p) => p.available)?.path || "",
-  );
-  const [tool, setTool] = useState(
-    tools.find((t) => t.available)?.name || "codex",
-  );
-  const [prompts, setPrompts] = useState(["", ""]);
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-  const operation = useRef(false);
-  async function start() {
-    if (
-      operation.current ||
-      !directory ||
-      prompts.some((prompt) => !prompt.trim())
-    )
-      return;
-    operation.current = true;
-    setPending(true);
-    setError("");
-    try {
-      onStarted(await api.StartRun(directory, tool, prompts));
-    } catch (e) {
-      setError(errorText(e));
-      onPartial();
-    } finally {
-      operation.current = false;
-      setPending(false);
-    }
-  }
-  async function browse() {
-    if (operation.current) return;
-    operation.current = true;
-    setPending(true);
-    try {
-      const path = await api.PickProject();
-      if (path) setDirectory(path);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      operation.current = false;
-      setPending(false);
-    }
-  }
-  return (
-    <RunDialog
-      title="Launch independent tasks"
-      pending={pending}
-      onClose={onClose}
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void start();
-        }}
-      >
-        <p>
-          Each task starts at the project's committed HEAD in its own branch,
-          Git worktree and tmux window. Uncommitted edits are not copied. Agents
-          use their normal permissions.
-        </p>
-        <div className="run-launch-fields">
-          <label>
-            Project
-            <select
-              aria-label="Launch project"
-              value={directory}
-              disabled={pending}
-              onChange={(e) => setDirectory(e.target.value)}
-            >
-              <option value="">Choose a project…</option>
-              {[
-                ...new Set([
-                  ...projects.filter((p) => p.available).map((p) => p.path),
-                  ...(directory ? [directory] : []),
-                ]),
-              ].map((path) => (
-                <option key={path} value={path}>
-                  {path}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="button subtle"
-            disabled={pending}
-            onClick={() => void browse()}
-          >
-            Browse…
-          </button>
-          <label>
-            Agent
-            <select
-              aria-label="Run agent"
-              value={tool}
-              disabled={pending}
-              onChange={(e) => setTool(e.target.value as typeof tool)}
-            >
-              {tools.map((agent) => (
-                <option
-                  key={agent.name}
-                  value={agent.name}
-                  disabled={!agent.available}
-                >
-                  {toolLabel(agent.name)}
-                  {!agent.available ? " · Not installed" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="run-prompt-list">
-          {prompts.map((prompt, index) => (
-            <div key={index} className="run-prompt">
-              <label htmlFor={`run-task-${index}`}>Task {index + 1}</label>
-              <textarea
-                id={`run-task-${index}`}
-                value={prompt}
-                maxLength={20000}
-                disabled={pending}
-                onChange={(e) =>
-                  setPrompts((items) =>
-                    items.map((item, i) =>
-                      i === index ? e.target.value : item,
-                    ),
-                  )
-                }
-                placeholder="Describe one independent task…"
-              />
-              <button
-                type="button"
-                className="text-button"
-                disabled={pending || prompts.length === 1}
-                onClick={() =>
-                  setPrompts((items) => items.filter((_, i) => i !== index))
-                }
-              >
-                Remove task {index + 1}
-              </button>
-            </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="button subtle"
-          disabled={pending || prompts.length >= 32}
-          onClick={() => setPrompts((items) => [...items, ""])}
-        >
-          Add task
-        </button>
-        {error && (
-          <p className="runs-warning" role="alert">
-            {error}
-          </p>
-        )}
-        <footer>
-          <span>
-            Requires Git, tmux and the selected agent. Work is preserved if
-            setup fails.
-          </span>
-          <button
-            type="button"
-            className="button subtle"
-            disabled={pending}
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="button primary"
-            disabled={
-              pending ||
-              !directory ||
-              !tools.some((agent) => agent.name === tool && agent.available) ||
-              prompts.some((prompt) => !prompt.trim())
-            }
-          >
-            {pending
-              ? "Launching…"
-              : `Launch ${prompts.length} ${prompts.length === 1 ? "agent" : "agents"}`}
-          </button>
-        </footer>
-      </form>
-    </RunDialog>
   );
 }

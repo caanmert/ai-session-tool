@@ -175,7 +175,7 @@ export default function Sidebar({
   besideChat?: string;
 }) {
   const needsYou = chats.filter((chat) => chat.status === "waiting").length;
-  // Three destinations. Usage and Settings sit in the top bar, Parallel runs
+  // Three destinations. Usage and Settings sit in the top bar, Terminal runs
   // on the Agents board and Saved work on History, so the rest of the
   // sidebar is left to your open conversations.
   const nav: Parameters<typeof NavItem>[0][] = [
