@@ -208,3 +208,40 @@ func TestViewIsPartialWhereReviewRefuses(t *testing.T) {
 		}
 	})
 }
+
+func TestReviewOfACopyIncludesItsCommits(t *testing.T) {
+	repo := newGitRepo(t)
+	m := newChats(t.TempDir())
+	t.Cleanup(m.close)
+	ctx := context.Background()
+	part, err := m.createCopy(ctx, repo.dir, "codex", "retries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := part.Copy.Worktree
+	writeReviewFile(t, dir, "a.txt", "one, committed in the copy\n")
+	for _, args := range [][]string{{"add", "a.txt"}, {"commit", "-qm", "part"}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	writeReviewFile(t, dir, "b.txt", "two, not committed\n")
+	draft, err := m.prepareReview(ctx, part.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := []string{}
+	for _, file := range draft.Snapshot.Files {
+		paths = append(paths, file.Path)
+	}
+	if draft.Snapshot.Base != part.Copy.Base || strings.Join(paths, ",") != "a.txt,b.txt" {
+		t.Fatalf("a copy is reviewed from where it started: base %s, files %v", draft.Snapshot.Base, paths)
+	}
+	// The same changes still match when the review starts.
+	if current, err := captureChanges(ctx, dir, reviewFrom(part), false); err != nil || current.Hash != draft.Snapshot.Hash {
+		t.Fatalf("stable snapshot: %v", err)
+	}
+	if reviewFrom(ChatState{}) != "HEAD" {
+		t.Fatal("a conversation in the project is reviewed against HEAD")
+	}
+}

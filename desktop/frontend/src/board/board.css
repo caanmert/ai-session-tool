@@ -463,3 +463,17 @@
 .run-part-check small {
   color: var(--muted);
 }
+.run-part-check .run-part-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+}
+.run-part-check .run-part-review.blocking {
+  color: var(--danger-text);
+}
+.run-part-review .text-button {
+  font-size: inherit;
+}

@@ -624,7 +624,8 @@ findings to Codex for investigation and fixes. The reverse direction also works.
    or **Review with Codex** in its header.
 2. Inspect the file-by-file diff preview. The scope is **all current uncommitted
    changes relative to HEAD** in the Git working tree: staged, unstaged and eligible
-   untracked files. This may include your own edits and changes from other tools.
+   untracked files. A conversation in its own copy is reviewed from the commit the
+   copy started at, so commits its agent made there are included. This may include your own edits and changes from other tools.
    It is not limited to edits attributed to the selected conversation.
 3. Click **Send snapshot**. This sends the displayed patch to the other provider
    using its installed account and can consume that provider's usage allowance.
@@ -672,6 +673,13 @@ closed. Agents' approvals still come to you.
 The run's summary shows what each part has used. **Lift limits** removes a
 part's time and turn limits. If nothing in the run is working while parts still
 wait, for example after ais restarted, **Start waiting parts** starts them.
+
+**Review N parts with the other agent…** sends each finished part's changes to
+the other agent for an independent review: Claude Code reviews Codex's parts,
+and the reverse. It asks first, since this uses that agent's account. Each
+part's row then shows the review's result, with **Open review** to choose which
+findings go back. A part with unsent P1 findings is not brought back until it
+has had another turn. A part can be reviewed again after a new turn.
 
 ## Terminal runs
 

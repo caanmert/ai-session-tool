@@ -357,7 +357,18 @@ export default function Board({
           </select>
         </label>
       )}
-      {showRun && <RunSummary run={showRun} chats={shown} onOpen={onOpen} />}
+      {showRun && (
+        <RunSummary
+          run={showRun}
+          chats={shown}
+          reviews={chats.filter(
+            (chat) =>
+              !!chat.review &&
+              shown.some((part) => part.id === chat.review?.sourceId),
+          )}
+          onOpen={onOpen}
+        />
+      )}
       <div className="capacity-row">
         {tools.map((tool) => {
           const mine = chats.filter((chat) => chat.tool === tool.name);
