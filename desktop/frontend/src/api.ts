@@ -308,6 +308,29 @@ export type WorkCopy = {
   /** The parallel run this conversation is a task of, by name. */
   run?: string;
 };
+/** A work copy as Settings lists it. */
+export type WorkCopyInfo = {
+  chatId: string;
+  title: string;
+  tool: ToolName;
+  project: string;
+  branch: string;
+  worktree: string;
+  run?: string;
+  /** Whether its conversation is open in the app. */
+  open: boolean;
+  /** The agent is working; it can't be removed now. */
+  busy: boolean;
+  /** Its files in bytes, without Git's own data. */
+  size: number;
+  /** When a file in it last changed. */
+  changedAt: string;
+  /** Files that differ from where it started. */
+  files: number;
+  /** Changes that were not brought back: removing would lose them. */
+  unbrought: boolean;
+  problem?: string;
+};
 /** A reusable message; {project}, {branch} and {changed files} are filled in. */
 export type SavedPrompt = { id: string; name: string; text: string };
 /** A conversation continued with the other agent, and its drafted first message. */
@@ -763,6 +786,8 @@ export interface Backend {
   /** Deletes a copy and closes its conversation; refused with changes not
    * brought back unless discard is set. */
   RemoveCopy(chatId: string, discard: boolean): Promise<void>;
+  /** Every work copy with its size and whether removing it loses changes. */
+  WorkCopies(): Promise<WorkCopyInfo[]>;
   /** The saved prompts, or a few starters until the list is first saved. */
   SavedPrompts(): Promise<SavedPrompt[]>;
   SetSavedPrompts(prompts: SavedPrompt[]): Promise<void>;
@@ -971,6 +996,7 @@ export const api: Backend = {
   CopyChanges: async (chatId) => backend().CopyChanges(chatId),
   BringBackCopy: async (chatId) => backend().BringBackCopy(chatId),
   RemoveCopy: async (chatId, discard) => backend().RemoveCopy(chatId, discard),
+  WorkCopies: async () => backend().WorkCopies(),
   SavedPrompts: async () => backend().SavedPrompts(),
   SetSavedPrompts: async (prompts) => backend().SetSavedPrompts(prompts),
   TurnDiff: async (chatId, checkpointId) =>

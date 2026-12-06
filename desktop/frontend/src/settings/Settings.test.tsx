@@ -11,6 +11,7 @@ beforeEach(() => {
         SavedPrompts: vi.fn().mockResolvedValue([]),
         Schedules: vi.fn().mockResolvedValue([]),
         AgentSkills: vi.fn().mockResolvedValue([]),
+        WorkCopies: vi.fn().mockResolvedValue([]),
       } as unknown as Backend,
     },
   };
@@ -45,6 +46,7 @@ test("an index jumps to each section and marks the one chosen", async () => {
     "Skills",
     "Saved prompts",
     "Scheduled tasks",
+    "Work copies",
     "Keyboard shortcuts",
     "Your data",
   ]);

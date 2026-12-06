@@ -193,6 +193,7 @@ beforeEach(() => {
     SavedPrompts: vi.fn().mockResolvedValue([]),
     NewChatInCopy: vi.fn(),
     NewChatInRun: vi.fn(),
+    WorkCopies: vi.fn().mockResolvedValue([]),
     CopyChanges: vi.fn(),
     BringBackCopy: vi.fn(),
     RemoveCopy: vi.fn(),

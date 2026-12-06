@@ -10,6 +10,7 @@ import { AppearanceSetting, type AppearanceControl } from "../Appearance";
 import Icon from "../Icon";
 import SkillsSection from "./SkillsSection";
 import SavedPromptsSection from "./SavedPromptsSection";
+import WorkCopiesSection from "./WorkCopiesSection";
 import SchedulesSection from "./SchedulesSection";
 import { type Project, toolLabel, type AgentHealth, type Tool } from "../api";
 
@@ -207,6 +208,8 @@ export default function Settings({
         onOpenChat={onOpenChat}
       />
 
+      <WorkCopiesSection onOpenChat={onOpenChat} />
+
       <section aria-labelledby="settings-shortcuts">
         <h2 id="settings-shortcuts">Keyboard shortcuts</h2>
         <dl className="setting-group shortcut-list">
@@ -241,6 +244,7 @@ export const SETTINGS_SECTIONS: [string, string][] = [
   ["skills", "Skills"],
   ["prompts", "Saved prompts"],
   ["schedules", "Scheduled tasks"],
+  ["copies", "Work copies"],
   ["shortcuts", "Keyboard shortcuts"],
   ["data", "Your data"],
 ];
