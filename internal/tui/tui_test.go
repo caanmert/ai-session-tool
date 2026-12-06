@@ -100,13 +100,23 @@ func TestInitialView(t *testing.T) {
 	if len(lines) != 30 {
 		t.Fatalf("view has %d lines, want 30", len(lines))
 	}
-	for _, want := range []string{"8 sessions", "claude 3", "codex 5", "> ", "Webhook retries", "Dark mode", "enter resume"} {
+	for _, want := range []string{"8 sessions", "■ claude 3", "● codex 5", "> ", "Webhook retries", "Dark mode", "enter resume"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("view lacks %q:\n%s", want, view)
 		}
 	}
 	if !strings.HasPrefix(lines[1], "> ") || !strings.Contains(lines[1], "Webhook retries") {
 		t.Errorf("newest session should be selected first: %q", lines[1])
+	}
+	// The agents differ by shape as well as color: square Claude Code,
+	// round Codex.
+	if !strings.Contains(lines[1], "● codex ") {
+		t.Errorf("a Codex row has a round mark: %q", lines[1])
+	}
+	for _, line := range lines {
+		if strings.Contains(line, "Dark mode") && !strings.Contains(line, "■ claude") {
+			t.Errorf("a Claude Code row has a square mark: %q", line)
+		}
 	}
 	if !strings.Contains(view, "loading transcript") {
 		t.Error("preview should say it is loading before the transcript arrives")

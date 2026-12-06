@@ -120,7 +120,7 @@ func printTable(app *App, now time.Time, sessions []model.Session) {
 	for _, s := range sessions {
 		dot := " "
 		if s.Live != nil {
-			dot = "●"
+			dot = ui.LiveMark
 		}
 		updated := s.UpdatedAt
 		rows = append(rows, []ui.Cell{

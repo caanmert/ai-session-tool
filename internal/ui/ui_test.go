@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/caanmert/ai-session-tool/internal/model"
 )
 
 func TestParseMode(t *testing.T) {
@@ -77,5 +79,14 @@ func TestHome(t *testing.T) {
 		if got := Home(in); got != want {
 			t.Errorf("Home(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestMarksDifferByShape(t *testing.T) {
+	if Mark(model.ToolClaude) != "■" || Mark(model.ToolCodex) != "●" {
+		t.Fatalf("marks: %q %q", Mark(model.ToolClaude), Mark(model.ToolCodex))
+	}
+	if LiveMark == Mark(model.ToolClaude) || LiveMark == Mark(model.ToolCodex) {
+		t.Fatalf("the running mark %q must not look like an agent's", LiveMark)
 	}
 }

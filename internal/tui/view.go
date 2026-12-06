@@ -83,8 +83,8 @@ func (m Model) header() string {
 				count += fmt.Sprintf(" (%d by conversation)", byText)
 			}
 		}
-		info = t.Faint(count+"  ·  ") + t.Tool(model.ToolClaude, fmt.Sprintf("claude %d", claude)) +
-			t.Faint("  ") + t.Tool(model.ToolCodex, fmt.Sprintf("codex %d", codex))
+		info = t.Faint(count+"  ·  ") + t.Tool(model.ToolClaude, fmt.Sprintf("%s claude %d", ui.Mark(model.ToolClaude), claude)) +
+			t.Faint("  ") + t.Tool(model.ToolCodex, fmt.Sprintf("%s codex %d", ui.Mark(model.ToolCodex), codex))
 		if m.loading {
 			info += "  " + m.spinner.View()
 		}
@@ -106,8 +106,9 @@ type columns struct {
 
 func (m Model) columns() columns {
 	c := columns{project: m.width >= 70, branch: m.width >= 100, tokens: m.width >= 85}
-	// cursor 2, live 2, tool 6, age 4, msgs 4, plus two-space gaps.
-	used := 2 + 2 + 6 + 2 + 2 + 4 + 2 + 4
+	// cursor 2, live 2, tool 8 (mark, space, name), age 4, msgs 4, plus
+	// two-space gaps.
+	used := 2 + 2 + 8 + 2 + 2 + 4 + 2 + 4
 	if c.project {
 		used += 14 + 2
 	}
@@ -157,11 +158,11 @@ func (m Model) list(n int) []string {
 		}
 		live := "  "
 		if s.Live != nil {
-			live = t.Live("● ")
+			live = t.Live(ui.LiveMark + " ")
 		}
 		title := render.Title(t, s, c.titleW, sel)
 		title += strings.Repeat(" ", max(c.titleW-ui.Width(title), 0))
-		row := cursor + live + t.Tool(s.Tool, pad(string(s.Tool), 6, false)) + "  " + title
+		row := cursor + live + t.Tool(s.Tool, ui.Mark(s.Tool)+" "+pad(string(s.Tool), 6, false)) + "  " + title
 		if c.project {
 			row += "  " + t.Faint(pad(s.Project(), 14, false))
 		}
