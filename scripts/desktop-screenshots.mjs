@@ -965,6 +965,8 @@ try {
             },
           ],
           SetSavedPrompts: async () => {},
+          SpendingLimits: async () => ({ claude: 90, codex: 0 }),
+          SetSpendingLimits: async () => {},
           WorkCopies: async () => [
             {
               chatId: "copy-1",
@@ -1097,6 +1099,23 @@ try {
     throw Error(`Settings contrast: ${JSON.stringify(settingsContrast)}`);
   await page.screenshot({
     path: `${screenshots}/desktop-settings${suffix}.png`,
+  });
+  // Spending limits, under Agents.
+  const spending = page.locator("section", {
+    has: page.locator("#settings-spending"),
+  });
+  await spending
+    .getByLabel("Claude Code: stop at")
+    .and(page.locator(":not([disabled])"))
+    .waitFor();
+  await spending.scrollIntoViewIfNeeded();
+  const spendingContrast = await page.evaluate(contrastFailures);
+  if (spendingContrast.length)
+    throw Error(
+      `Spending limits contrast: ${JSON.stringify(spendingContrast)}`,
+    );
+  await page.screenshot({
+    path: join(tmpdir(), `ais-spending${suffix}.png`),
   });
   // Work copies, further down Settings.
   const copies = page.locator("section", {

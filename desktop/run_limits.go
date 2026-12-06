@@ -43,6 +43,9 @@ type PartLimits struct {
 	Waiting string `json:"waiting,omitempty"`
 	// TimedOut is set when the part was stopped at its time limit.
 	TimedOut bool `json:"timedOut,omitempty"`
+	// Held says why a waiting part was not started when an agent became
+	// free, such as a spending limit; see spending.go.
+	Held string `json:"held,omitempty"`
 }
 
 // RunStart answers StartParallelRun: the parts that were created, and what went
@@ -150,7 +153,7 @@ func (m *chatManager) startRun(ctx context.Context, project, tool, run string, t
 		m.saveOrWarn(c)
 		result.Chats = append(result.Chats, state)
 	}
-	if err := m.startWaiting(root, run); err != nil && result.Problem == "" {
+	if err := m.startWaiting(root, run, false); err != nil && result.Problem == "" {
 		result.Problem = err.Error()
 	}
 	for i, chat := range result.Chats {
@@ -163,8 +166,9 @@ func (m *chatManager) startRun(ctx context.Context, project, tool, run string, t
 
 // startWaiting starts a run's waiting parts, in order, while fewer than its
 // agent limit are working. It stops at the first part that can't start, which
-// keeps waiting.
-func (m *chatManager) startWaiting(project, run string) error {
+// keeps waiting. When ais starts them on its own (auto), a spending limit
+// holds them, and each waiting part says why.
+func (m *chatManager) startWaiting(project, run string, auto bool) error {
 	m.runMu.Lock()
 	defer m.runMu.Unlock()
 	type waiting struct {
@@ -173,6 +177,7 @@ func (m *chatManager) startWaiting(project, run string) error {
 	}
 	queue := []waiting{}
 	working, agents := 0, 0
+	tool := ""
 	m.mu.Lock()
 	for _, c := range m.items {
 		c.mu.Lock()
@@ -185,11 +190,32 @@ func (m *chatManager) startWaiting(project, run string) error {
 				queue = append(queue, waiting{c, s.Limits.Part})
 			}
 			agents = s.Limits.Agents
+			tool = s.Tool
 		}
 		c.mu.Unlock()
 	}
 	m.mu.Unlock()
 	sort.Slice(queue, func(i, j int) bool { return queue[i].part < queue[j].part })
+	held := ""
+	if auto && len(queue) > 0 && (agents == 0 || working < agents) {
+		if err := m.spendingHold(context.Background(), tool); err != nil {
+			held = err.Error()
+		}
+	}
+	for _, next := range queue {
+		next.c.mu.Lock()
+		if next.c.state.Limits != nil && next.c.state.Limits.Held != held {
+			next.c.state.Limits.Held = held
+			next.c.change()
+		}
+		next.c.mu.Unlock()
+	}
+	if held != "" {
+		for _, next := range queue {
+			m.saveOrWarn(next.c)
+		}
+		return errors.New(held)
+	}
 	for _, next := range queue {
 		if agents > 0 && working >= agents {
 			return nil
@@ -229,7 +255,7 @@ func (m *chatManager) startWaitingFor(id string) error {
 	if work == nil || work.Run == "" || limits == nil {
 		return errors.New("this conversation is not part of a run with limits")
 	}
-	return m.startWaiting(work.Project, work.Run)
+	return m.startWaiting(work.Project, work.Run, false)
 }
 
 // liftLimits removes a part's time and turn limits; what it used is kept.

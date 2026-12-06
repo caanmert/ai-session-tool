@@ -176,6 +176,10 @@ type chatManager struct {
 	runMu sync.Mutex
 	// minute is the unit of a part's time limit; shorter in tests.
 	minute time.Duration
+	// spending holds back turns ais starts on its own; see spending.go.
+	spending SpendingLimits
+	// usageFor reads an agent's plan usage; replaced in tests.
+	usageFor func(ctx context.Context, tool string) AgentUsage
 }
 
 func newChats(dir string) *chatManager {
@@ -755,7 +759,7 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 		m.saveOrWarn(c)
 		// A part that finished frees an agent for the run's waiting parts.
 		if run != nil {
-			_ = m.startWaiting(run.Project, run.Run)
+			_ = m.startWaiting(run.Project, run.Run, true)
 		}
 	}()
 	return nil

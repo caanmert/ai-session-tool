@@ -12,6 +12,7 @@ import SkillsSection from "./SkillsSection";
 import SavedPromptsSection from "./SavedPromptsSection";
 import WorkCopiesSection from "./WorkCopiesSection";
 import SchedulesSection from "./SchedulesSection";
+import SpendingSection from "./SpendingSection";
 import { type Project, toolLabel, type AgentHealth, type Tool } from "../api";
 
 const install: Record<string, string> = {
@@ -198,6 +199,8 @@ export default function Settings({
         </p>
       </section>
 
+      <SpendingSection />
+
       <SkillsSection tools={tools} projects={projects} project={project} />
 
       <SavedPromptsSection />
@@ -241,6 +244,7 @@ export const SETTINGS_SECTIONS: [string, string][] = [
   ["look", "Look"],
   ["notifications", "Notifications"],
   ["agents", "Agents"],
+  ["spending", "Spending limits"],
   ["skills", "Skills"],
   ["prompts", "Saved prompts"],
   ["schedules", "Scheduled tasks"],

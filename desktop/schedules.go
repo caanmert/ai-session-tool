@@ -150,6 +150,9 @@ type scheduler struct {
 	run func(Schedule) (string, error)
 	// busy says whether a conversation is still working.
 	busy func(chat string) bool
+	// hold says why a due task should not start on its own, such as a
+	// spending limit; it is not asked when the user runs a task.
+	hold func(Schedule) error
 }
 
 func newScheduler(path string, now func() time.Time) *scheduler {
@@ -305,7 +308,16 @@ func (s *scheduler) record(id string, at time.Time, result, note, chat string) {
 }
 
 // start runs a task now and records it; the caller does not hold mu.
-func (s *scheduler) start(task Schedule, at time.Time) (string, error) {
+func (s *scheduler) start(task Schedule, at time.Time, due bool) (string, error) {
+	if due && s.hold != nil {
+		if err := s.hold(task); err != nil {
+			s.mu.Lock()
+			s.record(task.ID, at, "skipped", "Held: "+err.Error()+".", "")
+			_ = s.save()
+			s.mu.Unlock()
+			return "", err
+		}
+	}
 	if task.LastChat != "" && s.busy != nil && s.busy(task.LastChat) {
 		err := errors.New("the previous run is still going")
 		s.mu.Lock()
@@ -336,7 +348,7 @@ func (s *scheduler) runNow(id string) (string, error) {
 	}
 	task := s.list[i]
 	s.mu.Unlock()
-	return s.start(task, s.now())
+	return s.start(task, s.now(), false)
 }
 
 // tick starts the tasks that are due and records the ones that were missed.
@@ -385,7 +397,7 @@ func (s *scheduler) tick() {
 	}
 	s.mu.Unlock()
 	for _, r := range runs {
-		_, _ = s.start(r.task, r.at)
+		_, _ = s.start(r.task, r.at, true)
 	}
 }
 

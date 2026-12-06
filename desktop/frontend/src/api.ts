@@ -357,7 +357,11 @@ export type PartLimits = {
   waiting?: string;
   /** Set when the part was stopped at its time limit. */
   timedOut?: boolean;
+  /** Why a waiting part was not started on its own, such as a spending limit. */
+  held?: string;
 };
+/** Stops for turns ais starts on its own, as % of any plan limit; 0 is off. */
+export type SpendingLimits = { claude: number; codex: number };
 /** The parts a run started with, and what went wrong after the first. */
 export type RunStart = { chats: ChatState[]; problem?: string };
 /** A work copy as Settings lists it. */
@@ -848,6 +852,9 @@ export interface Backend {
     tasks: string[],
     limits: RunLimits,
   ): Promise<RunStart>;
+  /** Stops for the turns ais starts on its own. */
+  SpendingLimits(): Promise<SpendingLimits>;
+  SetSpendingLimits(limits: SpendingLimits): Promise<void>;
   /** Starts a part's run's waiting parts, as its agent limit allows. */
   StartWaitingParts(chatId: string): Promise<void>;
   /** Removes a part's time and turn limits. */
@@ -1078,6 +1085,8 @@ export const api: Backend = {
     backend().NewChatInCopy(project, tool),
   StartParallelRun: async (project, tool, run, tasks, limits) =>
     backend().StartParallelRun(project, tool, run, tasks, limits),
+  SpendingLimits: async () => backend().SpendingLimits(),
+  SetSpendingLimits: async (limits) => backend().SetSpendingLimits(limits),
   StartWaitingParts: async (chatId) => backend().StartWaitingParts(chatId),
   LiftPartLimits: async (chatId) => backend().LiftPartLimits(chatId),
   CopyChanges: async (chatId) => backend().CopyChanges(chatId),

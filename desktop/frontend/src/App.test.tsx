@@ -194,6 +194,8 @@ beforeEach(() => {
     NewChatInCopy: vi.fn(),
     StartParallelRun: vi.fn(),
     StartWaitingParts: vi.fn(),
+    SpendingLimits: vi.fn().mockResolvedValue({ claude: 0, codex: 0 }),
+    SetSpendingLimits: vi.fn(),
     LiftPartLimits: vi.fn(),
     WorkCopies: vi.fn().mockResolvedValue([]),
     StartSplitTask: vi.fn(),
