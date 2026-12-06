@@ -226,6 +226,12 @@ function TaskCard({
         <button onClick={open}>{title}</button>
       </h3>
       {chat.review && <p className="task-note">Independent review</p>}
+      {chat.copy?.run && (
+        <p className="task-run" title="A task of this parallel run">
+          <Icon name="branch" size={12} />
+          {chat.copy.run}
+        </p>
+      )}
       {chat.status === "waiting" &&
         (chat.approvals[0] ? (
           <InlineApproval
@@ -286,15 +292,28 @@ export default function Board({
   onUsage?: () => void;
 }) {
   const runs = useRunTasks(true);
+  // Parallel runs started in the app group their conversations by name.
+  const runNames = [
+    ...new Set(
+      chats.flatMap((chat) => (chat.copy?.run ? [chat.copy.run] : [])),
+    ),
+  ].sort();
+  const [runFilter, setRunFilter] = useState("");
+  const showRun = runNames.includes(runFilter) ? runFilter : "";
+  const shown = showRun
+    ? chats.filter((chat) => chat.copy?.run === showRun)
+    : chats;
   const inColumn = (column: string) =>
-    runs.tasks.filter((task) => runTaskColumn(task.status) === column);
+    showRun
+      ? []
+      : runs.tasks.filter((task) => runTaskColumn(task.status) === column);
   const columns: Column[] = [
     {
       id: "needs",
       title: "Needs you",
       icon: "alert",
       empty: "Nothing is waiting for you.",
-      chats: chats.filter((c) => c.status === "waiting"),
+      chats: shown.filter((c) => c.status === "waiting"),
       runs: inColumn("needs"),
     },
     {
@@ -302,7 +321,7 @@ export default function Board({
       title: "Running",
       icon: "refresh",
       empty: "Nothing is running.",
-      chats: chats.filter(
+      chats: shown.filter(
         (c) => c.status === "running" || c.status === "stopping",
       ),
       runs: inColumn("working"),
@@ -312,7 +331,7 @@ export default function Board({
       title: "Ready",
       icon: "check",
       empty: "Finished and stopped conversations appear here.",
-      chats: chats.filter((c) =>
+      chats: shown.filter((c) =>
         ["idle", "stopped", "error"].includes(c.status),
       ),
       runs: inColumn("ready"),
@@ -320,6 +339,23 @@ export default function Board({
   ];
   return (
     <div className="board" role="region" aria-label="Agents board">
+      {runNames.length > 0 && (
+        <label className="board-filter">
+          <span>Show</span>
+          <select
+            className="field"
+            value={showRun}
+            onChange={(e) => setRunFilter(e.target.value)}
+          >
+            <option value="">All conversations</option>
+            {runNames.map((name) => (
+              <option key={name} value={name}>
+                Run: {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="capacity-row">
         {tools.map((tool) => {
           const mine = chats.filter((chat) => chat.tool === tool.name);

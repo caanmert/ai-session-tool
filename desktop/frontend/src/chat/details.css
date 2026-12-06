@@ -1002,3 +1002,44 @@
   left: auto;
   right: -6px;
 }
+
+/* New parallel run. */
+.run-dialog form {
+  display: grid;
+}
+.run-dialog-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.new-run-tasks {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.new-run-tasks legend {
+  margin-bottom: 6px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.new-run-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.new-run-task textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.new-run-tasks > .button {
+  justify-self: start;
+}
