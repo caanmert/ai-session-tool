@@ -324,3 +324,92 @@
   width: auto;
   min-width: 220px;
 }
+
+/* One run at a glance: its parts, their files and overlaps. */
+.run-summary {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.run-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.run-summary-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.run-summary-head > span {
+  flex: 1;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.run-summary ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-summary li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+.run-part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+.run-part strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-part:hover strong {
+  text-decoration: underline;
+}
+.run-part-state,
+.run-part-files {
+  color: var(--muted);
+}
+.run-part-clash {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--warning-text);
+}
+.run-part-clash svg {
+  flex-shrink: 0;
+  color: var(--warning);
+}
+.run-part-clash code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.run-summary-result {
+  margin: 8px 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
