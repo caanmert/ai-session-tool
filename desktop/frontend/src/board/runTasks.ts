@@ -8,7 +8,7 @@ export type BoardRunTask = {
 };
 
 /** How many of the newest runs the board inspects. Each inspection reads Git
- * and tmux state, so older runs are left to the Parallel runs page. */
+ * and tmux state, so older runs are left to the Terminal runs page. */
 export const BOARD_RUN_LIMIT = 4;
 const REFRESH_MS = 10000;
 

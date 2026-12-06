@@ -1,11 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RunDashboard from "./RunDashboard";
@@ -61,7 +54,6 @@ const props = {
       recent: false,
     },
   ],
-  tools: [{ name: "codex" as const, available: true, path: "/fixture/codex" }],
 };
 let backend: Backend;
 beforeEach(() => {
@@ -79,7 +71,7 @@ beforeEach(() => {
   } as unknown as Backend;
   window.go = { main: { App: backend } };
 });
-describe("parallel run dashboard", () => {
+describe("terminal run dashboard", () => {
   it("copies a task-specific attach command without launching another agent", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -160,44 +152,15 @@ describe("parallel run dashboard", () => {
       "tmux unavailable",
     );
   });
-  it("launches multiline task prompts once and keeps setup errors recoverable", async () => {
-    let finish!: () => void;
-    backend.StartRun = vi.fn(
-      () =>
-        new Promise<Run>((_resolve, reject) => {
-          finish = () => reject(new Error("saved work is preserved"));
-        }),
-    );
+  it("watches terminal runs without starting new ones", async () => {
     render(<RunDashboard {...props} />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "New parallel run" }),
-    );
-    const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Task 1"), {
-      target: { value: "Fix retries\nKeep the API" },
-    });
-    fireEvent.change(within(dialog).getByLabelText("Task 2"), {
-      target: { value: "Add tests" },
-    });
-    const launch = within(dialog).getByRole("button", {
-      name: "Launch 2 agents",
-    });
-    fireEvent.click(launch);
-    fireEvent.click(launch);
-    expect(backend.StartRun).toHaveBeenCalledTimes(1);
-    expect(backend.StartRun).toHaveBeenCalledWith(run.repository, "codex", [
-      "Fix retries\nKeep the API",
-      "Add tests",
-    ]);
-    const cancel = new Event("cancel", { cancelable: true });
-    fireEvent(dialog, cancel);
-    expect(cancel.defaultPrevented).toBe(true);
-    await act(async () => finish());
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "saved work is preserved",
-    );
-    expect(within(dialog).getByLabelText("Task 1")).toHaveValue(
-      "Fix retries\nKeep the API",
+    await screen.findByText("Agent alert");
+    // New parallel runs start from the Agents board, in the app.
+    expect(
+      screen.queryByRole("button", { name: "New parallel run" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Started with/)).toHaveTextContent(
+      "Started with ais run in the terminal · updates every 5 seconds",
     );
   });
   it("still reviews files when tmux is unavailable and explains missing worktrees", async () => {

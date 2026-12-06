@@ -96,8 +96,8 @@ They demonstrate the layout, not output from a live model run.
 
 - **Top bar**: the project switcher (with a button to add a project folder) and
   the search field, which opens the command palette.
-- **Sidebar**: **New task**, then **History**, **Agents board**, **Issues & PRs**,
-  **Usage**, **Parallel runs**, **Saved work** and **Settings**; the two agents with how many of their
+- **Sidebar**: **New task**, then **History**, **Agents board** and **Issues & PRs**;
+  the two agents with how many of their
   conversations are running or waiting; and your open conversations grouped by
   project. A conversation that needs you is marked with an icon and warning text,
   and the Dock icon shows how many are waiting. While ais is in the background, a
@@ -141,7 +141,7 @@ They demonstrate the layout, not output from a live model run.
   runs appear in the same columns: an outlined chip gives the process state
   (Running, Finished, or Ended with an error and its code) and a separate
   filled chip marks an agent alert or a task with no output for a while.
-  Choosing a run task opens it on the Parallel runs page.
+  Choosing a run task opens it on the Terminal runs page.
   The board only reads run state; it never starts or stops a run. Each agent's
   card at the top shows its limit closest to running out, such as "88% of week ·
   resets 17:29" (amber near a limit, red when one is used up), and opens
@@ -645,8 +645,18 @@ output is shown as an error and cannot be handed back as accepted findings.
 
 ## Parallel runs
 
-Choose **Parallel runs** at the top of the Agents board to monitor saved runs from the CLI or
-desktop. Filter by project, select a run and task, then choose **All changes** or
+**New parallel run** at the top of the Agents board starts one conversation per
+task, each in its own copy of the project from the last commit, like **Work in a
+separate copy**. The run's name groups them: each board card shows it, and
+**Show** on the board filters to one run. Review, bring back and remove each
+task's copy on its own; nothing is merged or committed for you. No tmux is
+needed.
+
+## Terminal runs
+
+Runs started with `ais run` in the terminal use Git worktrees and tmux windows.
+The desktop app no longer starts them; choose **Terminal runs** at the top of the
+Agents board to monitor saved ones. Filter by project, select a run and task, then choose **All changes** or
 a changed file. The dashboard shows the pane's process state, exit code, current
 branch, worktree path, changed files and separate event/silence alerts. Missing
 worktrees are reported per task; Git review remains available when tmux cannot
@@ -657,13 +667,6 @@ preserving task and file selection. **Refresh now** also reloads saved manifests
 pane is available. Paste it into a new terminal outside an existing tmux session
 to answer questions or approvals in the agent's normal UI. The ais CLI is not
 required. Copying does not execute the command or start another agent.
-
-Use **New parallel run** to choose a project and agent and enter independent
-task prompts. Each task gets a branch, worktree and tmux window at the same
-committed HEAD. Uncommitted changes are not copied. The launch action starts
-real local agents with their normal settings and approvals; it requires Git,
-tmux and the chosen agent on PATH. There is no automatic commit or merge.
-If setup fails partway through, saved manifests and work remain discoverable.
 
 **Stop run…** opens a confirmation before terminating that run's tmux session.
 Branches, worktrees and saved changes remain. A daemon-backed provider may
@@ -682,7 +685,7 @@ AIS_PLAYWRIGHT_MODULE=/tmp/ais-ui-check/node_modules/playwright/index.mjs \
 ```
 
 It checks task/file selection, refresh, missing worktrees, explicit stop
-confirmation, multiline task launch and the minimum window size, without
+confirmation, that the page starts no runs, and the minimum window size, without
 launching a provider or tmux. `AIS_SCREENSHOT_DIR` chooses an output directory.
 
 ## Agent discovery and local data

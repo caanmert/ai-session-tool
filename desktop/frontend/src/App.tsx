@@ -179,7 +179,7 @@ export default function App() {
   );
   const wide = !useNarrow();
   const [project, setProject] = useState("");
-  // The page behind any open conversation: History, Parallel runs or Settings.
+  // The page behind any open conversation: History, Terminal runs or Settings.
   const [page, setPage] = useState<
     "history" | "runs" | "settings" | "board" | "github" | "usage"
   >("history");
@@ -240,7 +240,7 @@ export default function App() {
     (on: boolean) => setPage(on ? "runs" : "history"),
     [],
   );
-  // The run task to show when the Parallel runs page is opened from the board.
+  // The run task to show when the Terminal runs page is opened from the board.
   const [runFocus, setRunFocus] = useState<{
     run: string;
     task: string;
@@ -610,7 +610,7 @@ export default function App() {
       {
         id: "runs",
         group: "Actions",
-        label: "Parallel runs",
+        label: "Terminal runs",
         icon: "branch",
         run: () => {
           setActiveChat("");
@@ -1149,7 +1149,7 @@ export default function App() {
                       : page === "board"
                         ? "Agents board"
                         : showRuns
-                          ? "Parallel runs"
+                          ? "Terminal runs"
                           : project
                             ? currentProject?.name || basename(project)
                             : "Your conversations"}
@@ -1165,7 +1165,7 @@ export default function App() {
                         ? boardSummary(chats)
                         : showRuns
                           ? project ||
-                            "Launch independent tasks and review their changes."
+                            "Runs started with ais run in the terminal. Watch them and review their changes."
                           : project ||
                             "Every conversation. Every project. One place to pick up where you left off."}
               </p>
@@ -1184,7 +1184,7 @@ export default function App() {
                   onClick={() => setShowRuns(true)}
                 >
                   <Icon name="branch" size={15} />
-                  Parallel runs
+                  Terminal runs
                 </button>
               </div>
             )}
@@ -1370,7 +1370,6 @@ export default function App() {
             focus={runFocus}
             project={project}
             projects={snapshot?.projects || []}
-            tools={snapshot?.tools || []}
           />
         )}
         <HistoryBrowser {...history} />

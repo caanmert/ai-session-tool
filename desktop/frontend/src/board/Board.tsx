@@ -90,12 +90,12 @@ function RunTaskCard({
   return (
     <article
       className={`task-card run ${status.error ? "error" : ""}`}
-      aria-label={`${status.task.prompt}, parallel run task`}
+      aria-label={`${status.task.prompt}, terminal run task`}
     >
       <header>
         <span className={`task-agent ${run.tool}`}>
           <AgentMark tool={run.tool} dot />
-          {toolLabel(run.tool)} · run
+          {toolLabel(run.tool)} · terminal
         </span>
         <span title={run.repository}>{projectName(run.repository)}</span>
       </header>
@@ -285,7 +285,7 @@ export default function Board({
   chats: ChatState[];
   tools: Tool[];
   onOpen: (id: string) => void;
-  /** Open a task of a parallel run on the Parallel runs page. */
+  /** Open a task of a terminal run on the Terminal runs page. */
   onOpenRun: (run: string, window: string) => void;
   /** Each agent's plan limits, once read. */
   usage?: AgentUsage[];
@@ -391,7 +391,7 @@ export default function Board({
       </div>
       {runs.error && (
         <p className="board-note" role="status">
-          Some parallel runs could not be read: {runs.error}
+          Some terminal runs could not be read: {runs.error}
         </p>
       )}
       {/* Columns keep their width and scroll sideways in a narrow window, so
