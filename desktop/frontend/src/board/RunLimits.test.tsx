@@ -119,3 +119,32 @@ test("waiting parts start on their own while another part works", () => {
     screen.queryByRole("button", { name: "Start waiting parts" }),
   ).toBeNull();
 });
+
+test("a part held by a spending limit says why", () => {
+  render(
+    <RunSummary
+      run="checkout-retries"
+      onOpen={vi.fn()}
+      chats={[
+        part("a", "Retry helper", { part: 1, agents: 1, sent: 1 }, "stopped"),
+        part("b", "Docs", {
+          part: 2,
+          agents: 1,
+          waiting: "Docs",
+          held: "Codex: Weekly is 92% used, at or over your stop at 90%",
+        }),
+      ]}
+    />,
+  );
+  const row = screen.getAllByRole("listitem")[1];
+  expect(within(row).getByText(/Held by a spending limit/)).toBeVisible();
+  expect(
+    within(row).getByText(
+      "Codex: Weekly is 92% used, at or over your stop at 90%",
+    ),
+  ).toBeVisible();
+  // Nothing works, so the user can start it anyway.
+  expect(
+    screen.getByRole("button", { name: "Start waiting parts" }),
+  ).toBeVisible();
+});

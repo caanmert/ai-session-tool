@@ -342,6 +342,9 @@ export default function RunSummary({
                     )}
                   </small>
                 )}
+                {chat.limits?.waiting && chat.limits.held && (
+                  <small className="reached">{chat.limits.held}</small>
+                )}
                 {limitError[chat.id] && (
                   <small role="alert">{limitError[chat.id]}</small>
                 )}

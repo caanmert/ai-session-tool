@@ -362,6 +362,19 @@ from the agents and turns from before ais recorded them are not included.
 - Cost is Claude Code's own estimate at API prices. It is not a charge on a
   subscription, and Codex reports none.
 
+**Spending limits** in Settings set a stop for each agent: off (the default), or
+50%, 75%, 90% or 95% of any plan limit. When an agent reports a session or weekly
+limit used up to its stop, or says its usage is blocked, ais holds the turns it
+would start on its own:
+- A scheduled task that comes due is not started. Its last run says why, such as
+  "Held: Codex: Weekly is 92% used, at or over your stop at 90%."
+- The waiting parts of a parallel run are not started when another part
+  finishes. The run's summary shows the reason.
+
+What you start yourself is never held: your own messages, **Run now**, starting
+a run, and **Start waiting parts**. The check reads the limits as above, reusing
+a read from the last minute. If an agent can't report its usage, nothing is held.
+
 ## Compare two agents
 
 With both agents installed, choose **Both, compared** in New task and describe the

@@ -16,7 +16,10 @@ export function conversationStatus(
   chat: Pick<ChatState, "status" | "approvals"> &
     Partial<Pick<ChatState, "limits">>,
 ) {
-  if (chat.limits?.waiting) return "Waiting for a free agent";
+  if (chat.limits?.waiting)
+    return chat.limits.held
+      ? "Held by a spending limit"
+      : "Waiting for a free agent";
   if (chat.status === "waiting") {
     const request = chat.approvals?.[0];
     if (!request) return "Needs your input";

@@ -34,6 +34,9 @@ type App struct {
 	notify func(title, body, chat string)
 	// promptsPath holds the saved prompts; see prompts.go.
 	promptsPath string
+	// spendingPath holds the spending limits; see spending.go.
+	spendingPath  string
+	spendingError error
 	// schedules runs scheduled tasks while the app is open; see schedules.go.
 	schedules     *scheduler
 	scheduleError error
@@ -95,6 +98,8 @@ func (a *App) startup(ctx context.Context) {
 	a.chats = newChats(filepath.Join(dataDir, "desktop-chats"))
 	a.promptsPath = filepath.Join(dataDir, "desktop-prompts.json")
 	a.chatError = a.chats.load()
+	a.spendingPath = filepath.Join(dataDir, "desktop-spending.json")
+	a.chats.spending, a.spendingError = readSpending(a.spendingPath)
 	a.runs = runner.New(filepath.Join(dataDir, "runs"))
 	if a.emit == nil {
 		a.emit = func(name string, data any) { wailsruntime.EventsEmit(ctx, name, data) }
@@ -102,6 +107,9 @@ func (a *App) startup(ctx context.Context) {
 	a.schedules = newScheduler(filepath.Join(dataDir, "desktop-schedules.json"), time.Now)
 	a.schedules.busy = a.chats.chatBusy
 	a.schedules.run = a.startSchedule
+	a.schedules.hold = func(task Schedule) error {
+		return a.chats.spendingHold(ctx, task.Tool)
+	}
 	a.scheduleError = a.schedules.load()
 	if a.chatError == nil && a.scheduleError == nil {
 		var scheduleCtx context.Context
