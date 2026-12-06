@@ -53,6 +53,10 @@ func TestComparisonLifecycle(t *testing.T) {
 		if started.Chats[i].Comparison != record.ID || started.Chats[i].Project != side.Worktree || started.Chats[i].Tool != side.Tool {
 			t.Fatalf("conversation not linked: %+v", started.Chats[i])
 		}
+		// Each side is also a work copy, grouped as one run.
+		if copy := started.Chats[i].Copy; copy == nil || copy.Base != record.Base || copy.Branch != side.Branch || copy.Worktree != side.Worktree || copy.Project != record.Project || copy.Run != "Compare: Add a greeting" {
+			t.Fatalf("%s side is not a work copy: %+v", side.Tool, copy)
+		}
 		// Both agents received the task.
 		done := waitChat(t, m, side.ChatID, func(s ChatState) bool { return !busyChat(s.Status) })
 		if len(done.Messages) != 2 || done.Messages[0].Text != "Add a greeting" || done.Messages[1].Text != "Hello from "+side.Tool {
@@ -115,6 +119,13 @@ func TestComparisonLifecycle(t *testing.T) {
 	}
 	if log := git(t, repo.dir, "log", "--format=%s"); log != "initial" {
 		t.Fatalf("nothing may be committed in the project: %q", log)
+	}
+	// Using a version counts as bringing that copy back.
+	if state, _ := m.read(claude.ChatID, -1); state.State.Copy == nil || state.State.Copy.Brought == "" {
+		t.Fatal("the used side must be recorded as brought back")
+	}
+	if state, _ := m.read(codex.ChatID, -1); state.State.Copy == nil || state.State.Copy.Brought != "" {
+		t.Fatal("the other side was not brought back")
 	}
 	// Codex's version now overlaps the copied file and is refused.
 	if _, err := m.useComparisonSide(ctx, record.ID, "codex"); err == nil || !strings.Contains(err.Error(), "hello.txt") {
@@ -220,4 +231,16 @@ func TestComparisonRefusals(t *testing.T) {
 	c.mu.Lock()
 	c.state.Status = "idle"
 	c.mu.Unlock()
+}
+
+func TestComparisonRunName(t *testing.T) {
+	for in, want := range map[string]string{
+		"Add a greeting":                 "Compare: Add a greeting",
+		"  Fix retries\nand add tests  ": "Compare: Fix retries",
+		strings.Repeat("word ", 20):      "Compare: " + strings.TrimSpace(strings.Repeat("word ", 10)[:47]) + "…",
+	} {
+		if got := comparisonRun(in); got != want {
+			t.Errorf("comparisonRun(%q) = %q, want %q", in, got, want)
+		}
+	}
 }

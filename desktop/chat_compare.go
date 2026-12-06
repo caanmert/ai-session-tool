@@ -182,10 +182,14 @@ func (m *chatManager) startComparison(ctx context.Context, project, text string)
 		undo()
 		return ComparisonStart{}, err
 	}
+	run := comparisonRun(text)
 	for i, side := range record.Sides {
 		c, _ := m.get(side.ChatID)
 		c.mu.Lock()
 		c.state.Comparison = record.ID
+		// Each side is also a work copy, so it has the same review, bring-back
+		// and removal as any copy, and is listed with them.
+		c.state.Copy = &WorkCopy{Project: root, Base: base, Branch: side.Branch, Worktree: side.Worktree, Run: run}
 		c.change()
 		chats[i] = cloneState(c.state)
 		c.mu.Unlock()
@@ -205,6 +209,16 @@ func (m *chatManager) startComparison(ctx context.Context, project, text string)
 		result.Problem = strings.Join(problems, ". ") + ". Its conversation is open, so you can send the task again there."
 	}
 	return result, nil
+}
+
+// comparisonRun names a comparison's two sides as one run: "Compare: " and
+// the task's first line, shortened.
+func comparisonRun(text string) string {
+	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(text), "\n", 2)[0])
+	if runes := []rune(line); len(runes) > 48 {
+		line = strings.TrimSpace(string(runes[:47])) + "…"
+	}
+	return "Compare: " + line
 }
 
 // newComparisonID makes a random comparison ID; replaced in tests.
@@ -293,6 +307,13 @@ func (m *chatManager) useComparisonSide(ctx context.Context, id, tool string) ([
 		return nil, err
 	}
 	if c, err := m.get(side.ChatID); err == nil {
+		// Recorded as brought back, as Bring changes back does, so removing
+		// the copy later knows nothing would be lost.
+		c.mu.Lock()
+		if c.state.Copy != nil {
+			c.state.Copy.Brought = fingerprint(patch)
+		}
+		c.mu.Unlock()
 		c.message(ChatMessage{ID: fmt.Sprintf("use/%d", time.Now().UnixNano()), Role: "system", Kind: "text", Text: fmt.Sprintf("This version was copied into %s (%d files). Nothing was committed.", record.Project, len(files))}, false)
 		m.saveOrWarn(c)
 	}
@@ -316,14 +337,10 @@ func (m *chatManager) removeComparison(ctx context.Context, id string) error {
 	}
 	problems := []string{}
 	for _, side := range record.Sides {
-		if _, err := os.Stat(side.Worktree); err == nil {
-			if _, err := gitRun(ctx, record.Project, "worktree", "remove", "--force", side.Worktree); err != nil {
-				problems = append(problems, err.Error())
-				continue
-			}
+		if err := removeWorktree(ctx, record.Project, side.Worktree, side.Branch); err != nil {
+			problems = append(problems, err.Error())
+			continue
 		}
-		_, _ = gitRun(ctx, record.Project, "worktree", "prune")
-		_, _ = gitRun(ctx, record.Project, "branch", "--delete", "--force", side.Branch)
 		if c, err := m.get(side.ChatID); err == nil {
 			_ = m.remove(c.state.ID)
 		}

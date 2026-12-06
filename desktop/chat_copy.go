@@ -217,6 +217,22 @@ func (m *chatManager) bringBack(ctx context.Context, id string) ([]string, error
 	return files, nil
 }
 
+// removeWorktree deletes a work copy's worktree, its branch and its folder
+// when empty: the one removal used by copies, comparisons and runs. A
+// worktree that is already gone is not an error.
+func removeWorktree(ctx context.Context, project, worktree, branch string) error {
+	if _, err := os.Stat(worktree); err == nil {
+		if _, err := gitRun(ctx, project, "worktree", "remove", "--force", worktree); err != nil {
+			return err
+		}
+	}
+	_, _ = gitRun(ctx, project, "worktree", "prune")
+	_, _ = gitRun(ctx, project, "branch", "--delete", "--force", branch)
+	// Only an empty folder is removed; a comparison's other side stays.
+	_ = os.Remove(filepath.Dir(worktree))
+	return nil
+}
+
 // removeCopy deletes the copy's worktree and branch and closes the
 // conversation. Changes not brought back are refused unless discard is set.
 func (m *chatManager) removeCopy(ctx context.Context, id string, discard bool) error {
@@ -235,14 +251,9 @@ func (m *chatManager) removeCopy(ctx context.Context, id string, discard bool) e
 			}
 		}
 	}
-	if _, err := os.Stat(copy.Worktree); err == nil {
-		if _, err := gitRun(ctx, copy.Project, "worktree", "remove", "--force", copy.Worktree); err != nil {
-			return fmt.Errorf("the copy could not be removed: %w", err)
-		}
+	if err := removeWorktree(ctx, copy.Project, copy.Worktree, copy.Branch); err != nil {
+		return fmt.Errorf("the copy could not be removed: %w", err)
 	}
-	_, _ = gitRun(ctx, copy.Project, "worktree", "prune")
-	_, _ = gitRun(ctx, copy.Project, "branch", "--delete", "--force", copy.Branch)
-	_ = os.Remove(filepath.Dir(copy.Worktree))
 	c.mu.Lock()
 	c.state.Closed = true
 	c.change()
