@@ -178,11 +178,12 @@ Example:
 ```
    ID        TOOL    PROJECT  BRANCH         UPDATED  MSGS  TOKENS  TITLE
    aaaaaaaa  codex   api      feat/webhooks  21h      4     21.2k   Webhook retries
-●  22222222  claude  web      main           2d       3     2k      Dark mode
+▶  22222222  claude  web      main           2d       3     2k      Dark mode
    11111111  claude  api      feat/auth      3d       5     4.2k    Fix auth token refresh
 ```
 
-`●` marks a session whose agent is running, including idle Codex sessions that still have their rollout open.
+`▶` marks a session whose agent is running, including idle Codex sessions that still have their rollout open.
+Elsewhere, such as the browser, `ais show` and `ais doctor`, Claude Code is marked `■` and Codex `●`, as in the desktop app, so the two differ without color.
 
 ## How it works
 

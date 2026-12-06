@@ -178,7 +178,7 @@ func Title(t *ui.Theme, s model.Session, width int, emphasize bool) string {
 
 // Badge renders the tool name, plus the running state for live sessions.
 func Badge(t *ui.Theme, s model.Session) string {
-	badge := t.Tool(s.Tool, "● "+string(s.Tool))
+	badge := t.Tool(s.Tool, ui.Mark(s.Tool)+" "+string(s.Tool))
 	if s.Live != nil {
 		badge += t.Faint("  ·  ") + t.Live("running") + t.Faint(fmt.Sprintf(" (pid %d, %s)", s.Live.PID, s.Live.Status))
 	}

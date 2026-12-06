@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/caanmert/ai-session-tool/internal/provider"
+	"github.com/caanmert/ai-session-tool/internal/ui"
 )
 
 func newDoctorCmd(app *App) *cobra.Command {
@@ -35,7 +36,7 @@ func runDoctor(ctx context.Context, app *App, verbose bool) error {
 	app.printDependencies(app.dependencies())
 	for _, p := range app.Providers() {
 		if t.Color {
-			fmt.Fprintf(w, "\n%s\n", t.Bold(t.Tool(p.Tool(), "● "+string(p.Tool()))))
+			fmt.Fprintf(w, "\n%s\n", t.Bold(t.Tool(p.Tool(), ui.Mark(p.Tool())+" "+string(p.Tool()))))
 		} else {
 			fmt.Fprintf(w, "\n[%s]\n", p.Tool())
 		}
@@ -99,7 +100,7 @@ func runDoctor(ctx context.Context, app *App, verbose bool) error {
 	row := func(k, v string) { fmt.Fprintf(w, "  %s %s\n", t.Faint(fmt.Sprintf("%-12s", k)), v) }
 	section := func(name string) {
 		if t.Color {
-			fmt.Fprintf(w, "\n%s\n", t.Bold("● "+name))
+			fmt.Fprintf(w, "\n%s\n", t.Bold("▸ "+name))
 		} else {
 			fmt.Fprintf(w, "\n[%s]\n", name)
 		}

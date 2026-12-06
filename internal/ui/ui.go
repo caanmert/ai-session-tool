@@ -151,6 +151,19 @@ func ToolColor(tool model.Tool) lipgloss.TerminalColor {
 	return colorClaude
 }
 
+// Mark is a tool's dot. Its shape keeps the tools apart without color, as in
+// the desktop app: square for Claude Code, round for Codex.
+func Mark(tool model.Tool) string {
+	if tool == model.ToolCodex {
+		return "●"
+	}
+	return "■"
+}
+
+// LiveMark marks a running session. It is not a tool's dot, so a running
+// session can't be read as one.
+const LiveMark = "▶"
+
 // Tool renders a tool name in its color.
 func (t *Theme) Tool(tool model.Tool, s string) string { return t.fg(ToolColor(tool), s) }
 
