@@ -33,6 +33,12 @@ type PipelineLink struct {
 	Build string `json:"build,omitempty"`
 	// PlanChat, on the build conversation, is the plan conversation.
 	PlanChat string `json:"planChat,omitempty"`
+	// Split is set when the planner splits the task into parallel parts
+	// instead of planning one build; see pipeline_split.go.
+	Split bool `json:"split,omitempty"`
+	// Run, on a split task's plan conversation, names the parallel run its
+	// parts were started as.
+	Run string `json:"run,omitempty"`
 }
 
 // Pipeline is a guided task as it stands, worked out from its conversations.
@@ -51,6 +57,10 @@ type Pipeline struct {
 	Step string `json:"step"`
 	// Findings counts the review's findings once it is complete.
 	Findings int `json:"findings,omitempty"`
+	// Split tasks: the parts read from the plan, and the run they started as.
+	Split bool       `json:"split,omitempty"`
+	Parts []PlanPart `json:"parts,omitempty"`
+	Run   string     `json:"run,omitempty"`
 }
 
 const (
@@ -99,6 +109,12 @@ func (c *chatSession) keepPlan(plan string) bool {
 
 // startPipeline opens the plan conversation and asks the planner for a plan.
 func (m *chatManager) startPipeline(project, task, planner string) (ChatState, error) {
+	return m.startPlan(project, task, planner, false)
+}
+
+// startPlan opens the plan conversation and asks the planner for a plan, or,
+// when split is set, for the task's parallel parts.
+func (m *chatManager) startPlan(project, task, planner string, split bool) (ChatState, error) {
 	task = strings.TrimSpace(task)
 	switch {
 	case task == "":
@@ -120,14 +136,19 @@ func (m *chatManager) startPipeline(project, task, planner string) (ChatState, e
 	c.mu.Lock()
 	c.state.Mode = modePlan
 	c.state.Title = "Plan: " + shorten(strings.Join(strings.Fields(task), " "), 74)
-	c.state.Pipeline = &PipelineLink{ID: "pl-" + uuid.NewString(), Step: "plan", Task: task, Planner: planner, Builder: builder}
+	c.state.Pipeline = &PipelineLink{ID: "pl-" + uuid.NewString(), Step: "plan", Task: task, Planner: planner, Builder: builder, Split: split}
+	prompt := planPrompt(task, builder)
+	if split {
+		c.state.Title = "Split: " + shorten(strings.Join(strings.Fields(task), " "), 74)
+		prompt = splitPrompt(task)
+	}
 	c.change()
 	c.mu.Unlock()
 	if err := m.save(c); err != nil {
 		_ = m.remove(state.ID)
 		return ChatState{}, err
 	}
-	if err := m.send(state.ID, planPrompt(task, builder)); err != nil {
+	if err := m.send(state.ID, prompt); err != nil {
 		_ = m.remove(state.ID)
 		return ChatState{}, err
 	}
@@ -199,6 +220,12 @@ func (m *chatManager) pipeline(id string) (Pipeline, error) {
 	}
 	planBusy := busyChat(plan.state.Status)
 	plan.mu.Unlock()
+	if link.Split {
+		view.Split, view.Run = true, link.Run
+		if view.Plan != "" {
+			view.Parts = splitParts(view.Plan, link.Task)
+		}
+	}
 	switch {
 	case build == nil && planBusy:
 		view.Step = "planning"
@@ -253,6 +280,9 @@ func (m *chatManager) buildPipeline(id, plan string) (ChatState, error) {
 	link := *planChat.state.Pipeline
 	project, title, status := planChat.state.Project, strings.TrimPrefix(planChat.state.Title, "Plan: "), planChat.state.Status
 	planChat.mu.Unlock()
+	if link.Split {
+		return ChatState{}, errors.New("this task is split into parts; run them in parallel instead")
+	}
 	if busyChat(status) {
 		return ChatState{}, errors.New("wait for the plan to finish, or stop it, before building")
 	}

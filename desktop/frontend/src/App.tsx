@@ -292,6 +292,8 @@ export default function App() {
   // A guided task: one agent plans, the other builds, then a review.
   const [newPipeline, setNewPipeline] = useState(false);
   const [newPlanner, setNewPlanner] = useState<ToolName>("claude");
+  // After the plan: one build by the other agent, or parallel parts.
+  const [newSplit, setNewSplit] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const [showPalette, setShowPalette] = useState(false);
   const sessionRows = useRef<HTMLDivElement>(null);
@@ -957,11 +959,9 @@ export default function App() {
     setError("");
     try {
       if (fresh && newPipeline) {
-        const plan = await api.StartPipeline(
-          newProject,
-          newMessage.trim(),
-          newPlanner,
-        );
+        const plan = await (newSplit
+          ? api.StartSplitTask(newProject, newMessage.trim(), newPlanner)
+          : api.StartPipeline(newProject, newMessage.trim(), newPlanner));
         setNewMessage("");
         setChats((items) =>
           items.some((item) => item.id === plan.id) ? items : [...items, plan],
@@ -1522,6 +1522,19 @@ export default function App() {
                 </select>
               </label>
             )}
+            {newPipeline && (
+              <label className="new-task-planner">
+                <span>Then</span>
+                <select
+                  value={newSplit ? "split" : "build"}
+                  disabled={busy}
+                  onChange={(e) => setNewSplit(e.target.value === "split")}
+                >
+                  <option value="build">Build it in one conversation</option>
+                  <option value="split">Split it into parallel parts</option>
+                </select>
+              </label>
+            )}
             {!newCompare && !newPipeline && (
               <label className="new-task-copy">
                 <input
@@ -1555,7 +1568,9 @@ export default function App() {
             <p className="new-task-note">
               {newPipeline
                 ? newMessage.trim()
-                  ? `${toolLabel(newPlanner)} starts planning in Plan mode and changes nothing. You read the plan before ${toolLabel(newPlanner === "claude" ? "codex" : "claude")} builds it, and every step waits for you.`
+                  ? newSplit
+                    ? `${toolLabel(newPlanner)} splits the task into parts in Plan mode and changes nothing. You check the parts before they run in parallel, each in its own copy.`
+                    : `${toolLabel(newPlanner)} starts planning in Plan mode and changes nothing. You read the plan before ${toolLabel(newPlanner === "claude" ? "codex" : "claude")} builds it, and every step waits for you.`
                   : "Describe the task to plan. The planner gets it first."
                 : newCompare
                   ? newMessage.trim()

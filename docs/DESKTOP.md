@@ -206,6 +206,14 @@ They demonstrate the layout, not output from a live model run.
   A strip above each of these conversations shows the steps, links them, and
   says what the task is waiting for. Committing and opening a pull request
   stay yours.
+
+  Choose **Then › Split it into parallel parts** to have the planner divide
+  the task instead: in Plan mode, without changing files, it replies with 2–6
+  independent parts. **Run N parts in parallel…** on the strip opens **New
+  parallel run** filled in with one task per part (and the whole task for
+  context) and the other agent chosen. Edit, remove or add parts first;
+  nothing starts until you choose **Start**. Each part then works in its own
+  copy, like any parallel run.
 - **Continue with Codex / Claude Code** (in the details panel's **Continue** menu) opens a new
   conversation with the other agent in the same project. Its message box holds
   a summary of this one, ready to edit: your messages, the agent's last reply
