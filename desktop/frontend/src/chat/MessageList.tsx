@@ -13,6 +13,7 @@ import Icon from "../Icon";
 import Foldable, { useReveal } from "../ui/Foldable";
 import { describeToolStep, type ToolStepView } from "./toolStep";
 import { turnSummary } from "./turnStats";
+import SentDetails from "./SentDetails";
 import { toolLabel, type ChatMessage, type Checkpoint } from "../api";
 
 const stepStatus = (status?: string) =>
@@ -184,7 +185,13 @@ function sameGroup(a: GroupProps, b: GroupProps) {
   );
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({
+  text,
+  label = "Copy message",
+}: {
+  text: string;
+  label?: string;
+}) {
   const [state, setState] = useState<"" | "copied" | "failed">("");
   useEffect(() => {
     if (!state) return;
@@ -194,8 +201,8 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button
       className="message-copy"
-      aria-label="Copy message"
-      title="Copy message"
+      aria-label={label}
+      title={label}
       onClick={() => {
         navigator.clipboard
           .writeText(text)
@@ -271,6 +278,8 @@ const TextMessage = memo(function TextMessage({
   const user = message.role === "user";
   const system = message.role === "system";
   const when = message.at ? messageTime(message.at) : "";
+  const [showSent, setShowSent] = useState(false);
+  const sentId = `sent-${message.id}`;
   const markdown = (
     <div className="markdown">
       <SafeMarkdown text={message.text} imageNote={imageNote} />
@@ -358,6 +367,18 @@ const TextMessage = memo(function TextMessage({
                 <Icon name="pencil" size={13} />
               </button>
             )}
+            {user && message.sent && (
+              <button
+                className={`message-copy ${showSent ? "active" : ""}`}
+                aria-label="What was sent"
+                title={`What was sent to ${toolLabel(message.sent.tool)} with this message`}
+                aria-expanded={showSent}
+                aria-controls={showSent ? sentId : undefined}
+                onClick={() => setShowSent((open) => !open)}
+              >
+                <Icon name="info" size={13} />
+              </button>
+            )}
             {!system && message.text && <CopyButton text={message.text} />}
           </span>
         </div>
@@ -380,6 +401,20 @@ const TextMessage = memo(function TextMessage({
               </li>
             ))}
           </ul>
+        )}
+        {showSent && message.sent && (
+          <SentDetails
+            sent={message.sent}
+            id={sentId}
+            copy={
+              message.sent.text && (
+                <CopyButton
+                  text={message.sent.text}
+                  label="Copy the text sent"
+                />
+              )
+            }
+          />
         )}
       </div>
     </article>

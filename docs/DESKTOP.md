@@ -288,6 +288,19 @@ They demonstrate the layout, not output from a live model run.
 - **Changes since this message.** The code button on one of your messages shows
   what changed in the project since that message's turn began (read-only), such
   as what the agent did about your comments.
+- **What was sent.** The ⓘ button on one of your messages lists what ais sent
+  to the agent with it:
+  - the agent, and whether it continued its session;
+  - the folder it worked in;
+  - the model and effort, or the agent's own setting;
+  - the permission mode;
+  - Codex's web search;
+  - the message's size and any images.
+
+  When the conversation shows a shorter line than was sent, such as a review's
+  instructions, the full text is there to read and copy. The agent also reads
+  its own instruction files, such as CLAUDE.md or AGENTS.md, from the folder;
+  ais doesn't send them. Messages from before this was recorded have no button.
 - **Undo a turn.** Before each turn in a Git project, ais keeps the project's
   files as they are (tracked and untracked, not ignored ones) as a checkpoint
   under `refs/ais/`, without committing, moving the branch, or touching the

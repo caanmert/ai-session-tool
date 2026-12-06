@@ -34,6 +34,9 @@ type ChatMessage struct {
 	// At is when the message first arrived, in RFC 3339. Empty for messages
 	// saved before times were kept.
 	At string `json:"at,omitempty"`
+	// Sent records what ais sent to the agent with a user's message; see
+	// chat_sent.go. Empty for messages saved before it was kept.
+	Sent *SentTurn `json:"sent,omitempty"`
 	// rev is the conversation version that last changed this message. It lets
 	// a reader that is already up to version N receive only newer messages.
 	rev int64
@@ -668,7 +671,7 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 		names = nil
 	}
 	userMessage := uuid.NewString()
-	c.message(ChatMessage{ID: userMessage, Role: "user", Kind: "text", Text: display, Images: names}, false)
+	c.message(ChatMessage{ID: userMessage, Role: "user", Kind: "text", Text: display, Images: names, Sent: sentTurn(state, text, display, attached)}, false)
 	m.saveOrWarn(c)
 	started := time.Now()
 	// A part with a time limit is stopped when it reaches it.

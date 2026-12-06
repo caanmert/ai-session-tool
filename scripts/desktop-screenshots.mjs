@@ -78,6 +78,17 @@ try {
           at: new Date(Date.now() - 26 * 60_000).toISOString(),
           // The turn ended: how long it took and what Codex reported.
           turn: { ms: 134_000, tokens: 48_100 },
+          // What ais sent to Codex with the message.
+          sent: {
+            tool: "codex",
+            folder: "/projects/checkout",
+            configured: true,
+            model: "codex-demo",
+            effort: "high",
+            permissions:
+              "Default: Edits files in the project. Asks before commands that need more access.",
+            bytes: 86,
+          },
         },
         {
           id: "a",
@@ -1417,6 +1428,25 @@ try {
     throw new Error(`unexpected turn line: ${await turnLine.textContent()}`);
   await checkContrast();
   await page.screenshot({ path: `${screenshots}/desktop-turn${suffix}.png` });
+  // What was sent with the first message opens under it and reads in both
+  // themes.
+  const conversation = page.getByRole("region", { name: "Codex conversation" });
+  const whatWasSent = conversation
+    .getByRole("button", { name: "What was sent" })
+    .first();
+  await whatWasSent.scrollIntoViewIfNeeded();
+  await whatWasSent.click();
+  const sentPanel = conversation.getByRole("region", {
+    name: "What was sent to Codex",
+  });
+  await sentPanel.waitFor();
+  if (!(await sentPanel.textContent()).includes("codex-demo, high effort"))
+    throw new Error(`unexpected sent panel: ${await sentPanel.textContent()}`);
+  await sentPanel.scrollIntoViewIfNeeded();
+  await checkContrast();
+  await page.screenshot({ path: join(tmpdir(), `ais-sent${suffix}.png`) });
+  await whatWasSent.click();
+  await sentPanel.waitFor({ state: "detached" });
   // The context is 84% full: a note offers to compact it or continue afresh.
   const contextNote = page
     .getByRole("region", { name: "Codex conversation" })

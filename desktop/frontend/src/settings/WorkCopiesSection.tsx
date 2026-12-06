@@ -2,21 +2,9 @@ import { useEffect, useState } from "react";
 import Icon from "../Icon";
 import { api, errorText, toolLabel, type WorkCopyInfo } from "../api";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { basename, plural, when } from "../ui/format";
+import { basename, byteSize as size, plural, when } from "../ui/format";
 
-/** Bytes as "820 KB", "1.4 GB". */
-export function size(bytes: number) {
-  const units = ["bytes", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000;
-    unit++;
-  }
-  return unit === 0
-    ? `${bytes} bytes`
-    : `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
-}
+export { size };
 
 /** Whether a copy can be removed without losing anything. */
 const safe = (copy: WorkCopyInfo) => !copy.unbrought && !copy.busy;
