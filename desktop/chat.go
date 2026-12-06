@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -92,6 +93,8 @@ type ChatState struct {
 	// Copy is set when the conversation works in its own copy of the
 	// project; see chat_copy.go.
 	Copy *WorkCopy `json:"copy,omitempty"`
+	// Limits bound a part of a parallel run; see run_limits.go.
+	Limits *PartLimits `json:"limits,omitempty"`
 	// Mode is the permission mode for the next message; see chat_modes.go.
 	Mode      string         `json:"mode"`
 	ID        string         `json:"id"`
@@ -165,10 +168,15 @@ type chatManager struct {
 	projectRuns     map[string]*projectRun
 	discoveryCtx    context.Context
 	cancelDiscovery context.CancelFunc
+	// runMu keeps two starts of a run's waiting parts from passing its
+	// agent limit together.
+	runMu sync.Mutex
+	// minute is the unit of a part's time limit; shorter in tests.
+	minute time.Duration
 }
 
 func newChats(dir string) *chatManager {
-	m := &chatManager{items: map[string]*chatSession{}, drafts: map[string]ReviewDraft{}, dataDir: dir, command: exec.Command, gh: runGH}
+	m := &chatManager{items: map[string]*chatSession{}, drafts: map[string]ReviewDraft{}, dataDir: dir, command: exec.Command, gh: runGH, minute: time.Minute}
 	m.discoveryCtx, m.cancelDiscovery = context.WithCancel(context.Background())
 	return m
 }
@@ -606,6 +614,14 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 			return err
 		}
 	}
+	limited := c.state.Limits != nil && c.state.Review == nil && !compact
+	if limited {
+		if err := m.limitReached(c.state.Limits); err != nil {
+			c.mu.Unlock()
+			m.mu.Unlock()
+			return err
+		}
+	}
 	// Check and store attachments before the turn starts, so a bad image
 	// rejects the message instead of failing a running response.
 	attached, err := m.saveImages(c.state.ID, images)
@@ -626,6 +642,13 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 	c.pending = map[string]*pendingApproval{}
 	c.dismissed = map[string]bool{}
 	c.usage = turnUsage{}
+	var timeLeft time.Duration
+	minutes := 0
+	if limited {
+		c.state.Limits.Sent++
+		c.state.Limits.TimedOut = false
+		timeLeft, minutes = m.timeLeft(c.state.Limits), c.state.Limits.Minutes
+	}
 	if c.state.Title == "New conversation" {
 		c.state.Title = shorten(strings.ReplaceAll(text, "\n", " "), 80)
 	}
@@ -648,6 +671,15 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 	c.message(ChatMessage{ID: userMessage, Role: "user", Kind: "text", Text: display, Images: names}, false)
 	m.saveOrWarn(c)
 	started := time.Now()
+	// A part with a time limit is stopped when it reaches it.
+	var timedOut atomic.Bool
+	var timer *time.Timer
+	if timeLeft > 0 {
+		timer = time.AfterFunc(timeLeft, func() {
+			timedOut.Store(true)
+			cancel()
+		})
+	}
 	go func() {
 		defer close(done)
 		defer cancel()
@@ -670,13 +702,30 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 			}
 		}
 		interrupted := ctx.Err() != nil
+		if timer != nil {
+			timer.Stop()
+		}
 		cancel() // Retire approval handlers before allowing a new turn.
 		c.finishTurn(userMessage, started)
 		c.mu.Lock()
 		c.cancel = nil
 		c.pending = map[string]*pendingApproval{}
 		c.state.Approvals = []ChatApproval{}
+		var run *WorkCopy
+		if limited && c.state.Limits != nil {
+			c.state.Limits.Worked += time.Since(started).Milliseconds()
+			if c.state.Copy != nil && c.state.Copy.Run != "" {
+				part := *c.state.Copy
+				run = &part
+			}
+		}
 		switch {
+		case interrupted && timedOut.Load():
+			c.state.Status = "stopped"
+			c.state.Error = fmt.Sprintf("Stopped at this part's %d-minute limit. Lift its limits in the run's summary to continue.", minutes)
+			if c.state.Limits != nil {
+				c.state.Limits.TimedOut = true
+			}
 		case interrupted:
 			c.state.Status = "stopped"
 			c.state.Error = "Response stopped. Send a message to continue."
@@ -701,6 +750,10 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 		c.change()
 		c.mu.Unlock()
 		m.saveOrWarn(c)
+		// A part that finished frees an agent for the run's waiting parts.
+		if run != nil {
+			_ = m.startWaiting(run.Project, run.Run)
+		}
 	}()
 	return nil
 }

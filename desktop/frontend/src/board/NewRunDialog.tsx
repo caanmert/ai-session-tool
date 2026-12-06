@@ -5,6 +5,7 @@ import {
   toolLabel,
   type ChatState,
   type Project,
+  type RunLimits,
   type Tool,
   type ToolName,
 } from "../api";
@@ -14,9 +15,19 @@ import Icon from "../Icon";
 export const MAX_TASKS = 8;
 
 /**
+ * The limits offered, with 0 for none. Three turns are the task and two
+ * follow-ups, such as a failed check sent back.
+ */
+export const DEFAULT_LIMITS: RunLimits = { agents: 0, minutes: 30, turns: 3 };
+const AGENTS = [0, 1, 2, 3, 4];
+const MINUTES = [10, 20, 30, 60, 120, 0];
+const TURNS = [1, 2, 3, 5, 10, 0];
+
+/**
  * Starts a parallel run: one conversation per task, each in its own copy of
- * the project from the last commit, grouped by the run's name. Each task is
- * then reviewed and brought back on its own; nothing is merged.
+ * the project from the last commit, grouped by the run's name, within limits
+ * ais keeps: how many work at once, and each part's time and turns. Each task
+ * is then reviewed and brought back on its own; nothing is merged.
  */
 export default function NewRunDialog({
   projects,
@@ -53,6 +64,7 @@ export default function NewRunDialog({
   const [tasks, setTasks] = useState(
     initialTasks?.length ? initialTasks.slice(0, MAX_TASKS) : ["", ""],
   );
+  const [limits, setLimits] = useState<RunLimits>(DEFAULT_LIMITS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const nameBox = useRef<HTMLInputElement>(null);
@@ -65,32 +77,23 @@ export default function NewRunDialog({
     if (!ready || !tool) return;
     setBusy(true);
     setError("");
-    const started: ChatState[] = [];
-    let problem = "";
-    for (const [index, task] of written.entries()) {
-      try {
-        const chat = await api.NewChatInRun(project, tool, name);
-        started.push(chat);
-        try {
-          await api.SendChat(chat.id, task);
-        } catch (e) {
-          problem = `Task ${index + 1} opened but its message was not sent: ${errorText(e)}`;
-          break;
-        }
-      } catch (e) {
-        problem = started.length
-          ? `Started ${started.length} of ${written.length} tasks. Task ${index + 1} could not start: ${errorText(e)}`
-          : errorText(e);
-        break;
-      }
+    try {
+      const result = await api.StartParallelRun(
+        project,
+        tool,
+        name,
+        written,
+        limits,
+      );
+      setBusy(false);
+      onStarted(name.trim(), result.chats, result.problem || "");
+    } catch (e) {
+      setBusy(false);
+      setError(errorText(e));
     }
-    setBusy(false);
-    if (!started.length) {
-      setError(problem);
-      return;
-    }
-    onStarted(name.trim(), started, problem);
   }
+  const limit = (key: keyof RunLimits, value: string) =>
+    setLimits((all) => ({ ...all, [key]: Number(value) }));
 
   return (
     <Dialog
@@ -199,6 +202,51 @@ export default function NewRunDialog({
                 Add task
               </button>
             )}
+          </fieldset>
+          <fieldset className="new-run-limits" disabled={busy}>
+            <legend>Limits</legend>
+            <label>
+              <span>Agents at once</span>
+              <select
+                className="field"
+                value={limits.agents}
+                onChange={(e) => limit("agents", e.target.value)}
+              >
+                {AGENTS.map((n) => (
+                  <option key={n} value={n}>
+                    {n ? n : "All"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Time per part</span>
+              <select
+                className="field"
+                value={limits.minutes}
+                onChange={(e) => limit("minutes", e.target.value)}
+              >
+                {MINUTES.map((n) => (
+                  <option key={n} value={n}>
+                    {!n ? "No limit" : n < 60 ? `${n} min` : `${n / 60} h`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Turns per part</span>
+              <select
+                className="field"
+                value={limits.turns}
+                onChange={(e) => limit("turns", e.target.value)}
+              >
+                {TURNS.map((n) => (
+                  <option key={n} value={n}>
+                    {n ? n : "No limit"}
+                  </option>
+                ))}
+              </select>
+            </label>
           </fieldset>
           {!agents.length && <p className="git-note">No agent is installed.</p>}
           {error && <p role="alert">{error}</p>}

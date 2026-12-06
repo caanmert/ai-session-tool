@@ -9,6 +9,35 @@ import { checkFailed, checkWords, useRunChecks } from "./useRunChecks";
 
 const busy = (chat: ChatState) =>
   chat.status === "running" || chat.status === "stopping";
+const waiting = (chat: ChatState) => !!chat.limits?.waiting;
+
+/**
+ * What a part has used of its limits, and whether it reached one. Working
+ * time is counted when a turn ends.
+ */
+export function limitWords(chat: ChatState) {
+  const limits = chat.limits;
+  if (!limits || limits.waiting) return { words: "", reached: false };
+  const sent = limits.sent || 0;
+  const minutes = limits.minutes || 0;
+  const turns = limits.turns || 0;
+  const used = Math.floor((limits.worked || 0) / 60_000);
+  if (limits.timedOut)
+    return { words: `Stopped at the ${minutes}-min limit`, reached: true };
+  if (!busy(chat) && turns && sent >= turns)
+    return { words: `Used all ${plural(turns, "turn")}`, reached: true };
+  if (!busy(chat) && minutes && used >= minutes)
+    return { words: `Used all ${minutes} min`, reached: true };
+  const words = [
+    turns ? `Turn ${Math.min(sent, turns)} of ${turns}` : "",
+    !minutes
+      ? ""
+      : busy(chat)
+        ? `${minutes}-min limit`
+        : `${used} of ${minutes} min`,
+  ].filter(Boolean);
+  return { words: words.join(" · "), reached: false };
+}
 
 /** What each part changed, read from its copy: paths, or why not. */
 type Changes = { files: string[]; partial: boolean } | { error: string };
@@ -52,13 +81,15 @@ export default function RunSummary({
   const [confirming, setConfirming] = useState(false);
   const [working, setWorking] = useState(false);
   const [result, setResult] = useState("");
+  const [limitError, setLimitError] = useState<Record<string, string>>({});
+  const [starting, setStarting] = useState(false);
   const checks = useRunChecks(chats);
   // Read again when a part starts or stops working.
   const states = chats.map((chat) => `${chat.id}:${chat.status}`).join();
   useEffect(() => {
     let active = true;
     for (const chat of chats) {
-      if (busy(chat) || !chat.copy) continue;
+      if (busy(chat) || waiting(chat) || !chat.copy) continue;
       api
         .CopyChanges(chat.id)
         .then((snapshot) => {
@@ -110,7 +141,30 @@ export default function RunSummary({
     );
   });
   const running = chats.filter(busy).length;
-  const finished = chats.filter((chat) => !busy(chat) && chat.copy);
+  const queued = chats.filter(waiting);
+  const finished = chats.filter(
+    (chat) => !busy(chat) && !waiting(chat) && chat.copy,
+  );
+
+  async function lift(chat: ChatState) {
+    try {
+      await api.LiftPartLimits(chat.id);
+      setLimitError((all) => ({ ...all, [chat.id]: "" }));
+    } catch (e) {
+      setLimitError((all) => ({ ...all, [chat.id]: errorText(e) }));
+    }
+  }
+  async function startWaiting() {
+    setStarting(true);
+    try {
+      await api.StartWaitingParts(queued[0].id);
+      setResult("");
+    } catch (e) {
+      setResult(errorText(e));
+    } finally {
+      setStarting(false);
+    }
+  }
 
   async function bringBack() {
     setWorking(true);
@@ -149,7 +203,17 @@ export default function RunSummary({
         <span>
           {plural(chats.length, "part")}
           {running ? ` · ${running} running` : ""}
+          {queued.length ? ` · ${queued.length} waiting` : ""}
         </span>
+        {!!queued.length && !running && (
+          <button
+            className="button secondary"
+            disabled={starting}
+            onClick={() => void startWaiting()}
+          >
+            {starting ? "Starting…" : "Start waiting parts"}
+          </button>
+        )}
         <button
           className="button primary"
           disabled={!ready.length || working}
@@ -199,6 +263,7 @@ export default function RunSummary({
         {chats.map((chat) => {
           const change = changes[chat.id];
           const clash = clashes[chat.id];
+          const limit = limitWords(chat);
           return (
             <li key={chat.id}>
               <button className="run-part" onClick={() => onOpen(chat.id)}>
@@ -207,19 +272,37 @@ export default function RunSummary({
               </button>
               <span className="run-part-state">
                 {toolLabel(chat.tool)} · {conversationStatus(chat)}
+                {limit.words && (
+                  <small className={limit.reached ? "reached" : ""}>
+                    {limit.words}
+                    {limit.reached && (
+                      <button
+                        className="text-button"
+                        onClick={() => void lift(chat)}
+                      >
+                        Lift limits
+                      </button>
+                    )}
+                  </small>
+                )}
+                {limitError[chat.id] && (
+                  <small role="alert">{limitError[chat.id]}</small>
+                )}
               </span>
               <span className="run-part-files">
-                {busy(chat)
-                  ? "Still working"
-                  : !change
-                    ? "Reading changes…"
-                    : "error" in change
-                      ? `Changes unreadable: ${change.error}`
-                      : change.partial
-                        ? "Too many changes to check here"
-                        : change.files.length
-                          ? plural(change.files.length, "changed file")
-                          : "No changes"}
+                {waiting(chat)
+                  ? "Not started"
+                  : busy(chat)
+                    ? "Still working"
+                    : !change
+                      ? "Reading changes…"
+                      : "error" in change
+                        ? `Changes unreadable: ${change.error}`
+                        : change.partial
+                          ? "Too many changes to check here"
+                          : change.files.length
+                            ? plural(change.files.length, "changed file")
+                            : "No changes"}
                 {chat.copy?.brought ? " · brought back" : ""}
               </span>
               <span

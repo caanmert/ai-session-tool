@@ -660,6 +660,19 @@ separate copy**. The run's name groups them: each board card shows it, and
 task's copy on its own; nothing is merged or committed for you. No tmux is
 needed.
 
+Limits are set before the run starts, and ais keeps them even with the window
+closed. Agents' approvals still come to you.
+- **Agents at once** (default: all): parts beyond it wait with their task and
+  start, in order, as others finish.
+- **Time per part** (default: 30 minutes): a part's working time across its
+  turns. A part that reaches it is stopped.
+- **Turns per part** (default: 3): the messages a part takes, its task
+  included. A part that has used them takes no more.
+
+The run's summary shows what each part has used. **Lift limits** removes a
+part's time and turn limits. If nothing in the run is working while parts still
+wait, for example after ais restarted, **Start waiting parts** starts them.
+
 ## Terminal runs
 
 Runs started with `ais run` in the terminal use Git worktrees and tmux windows.

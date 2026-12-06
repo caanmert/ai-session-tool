@@ -293,29 +293,6 @@ func runName(name string) (string, error) {
 	return name, nil
 }
 
-// NewChatInRun starts a conversation in its own copy of the project as one
-// task of a parallel run: the same as NewChatInCopy, grouped by the run's
-// name. Each task is reviewed, brought back and removed on its own.
-func (a *App) NewChatInRun(project, tool, run string) (ChatState, error) {
-	name, err := runName(run)
-	if err != nil {
-		return ChatState{}, err
-	}
-	if err := a.chatReady(); err != nil {
-		return ChatState{}, err
-	}
-	cmd, err := a.service.NewSession(tool, project)
-	if err != nil {
-		return ChatState{}, err
-	}
-	if err = launch.Check(cmd); err != nil {
-		return ChatState{}, err
-	}
-	ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
-	defer cancel()
-	return a.chats.createCopy(ctx, project, tool, name)
-}
-
 // CopyChanges shows what bringing a copy back would change. Changes nothing.
 func (a *App) CopyChanges(chatID string) (ReviewSnapshot, error) {
 	if err := a.chatReady(); err != nil {

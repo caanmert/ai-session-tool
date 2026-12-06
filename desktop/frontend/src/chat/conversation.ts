@@ -13,8 +13,10 @@ const labels: Record<string, string> = {
  * waits for: an approval or an answer.
  */
 export function conversationStatus(
-  chat: Pick<ChatState, "status" | "approvals">,
+  chat: Pick<ChatState, "status" | "approvals"> &
+    Partial<Pick<ChatState, "limits">>,
 ) {
+  if (chat.limits?.waiting) return "Waiting for a free agent";
   if (chat.status === "waiting") {
     const request = chat.approvals?.[0];
     if (!request) return "Needs your input";

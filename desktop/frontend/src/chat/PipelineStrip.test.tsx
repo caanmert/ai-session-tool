@@ -165,11 +165,9 @@ test("a split task offers its parts as a parallel run and records the run", asyn
       { title: "Use it", prompt: "Use it\n\nCall it from checkout." },
     ],
   };
-  backend.NewChatInRun = vi
+  backend.StartParallelRun = vi
     .fn()
-    .mockResolvedValueOnce({ id: "part-1" })
-    .mockResolvedValueOnce({ id: "part-2" });
-  backend.SendChat = vi.fn().mockResolvedValue(undefined);
+    .mockResolvedValue({ chats: [{ id: "part-1" }, { id: "part-2" }] });
   backend.SetPipelineRun = vi.fn(async (_id: string, run: string) => {
     view = { ...view, run };
   });
@@ -206,10 +204,12 @@ test("a split task offers its parts as a parallel run and records the run", asyn
       "Make checkout retries safe",
     ),
   );
-  expect(backend.NewChatInRun).toHaveBeenCalledWith(
+  expect(backend.StartParallelRun).toHaveBeenCalledWith(
     "/work/shop",
     "codex",
     "Make checkout retries safe",
+    ["Retry helper\n\nAdd src/retry.ts.", "Use it\n\nCall it from checkout."],
+    { agents: 0, minutes: 30, turns: 3 },
   );
   expect(
     await screen.findByText(

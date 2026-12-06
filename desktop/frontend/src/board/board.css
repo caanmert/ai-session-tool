@@ -394,6 +394,23 @@
 .run-part-files {
   color: var(--muted);
 }
+.run-part-state {
+  display: grid;
+  gap: 2px;
+}
+.run-part-state small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: var(--text-sm);
+}
+.run-part-state small .text-button {
+  font-size: inherit;
+}
+.run-part-state small.reached {
+  color: var(--danger-text);
+}
 .run-part-clash {
   grid-column: 1 / -1;
   display: flex;
