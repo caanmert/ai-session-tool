@@ -5,6 +5,7 @@ import { api, errorText, toolLabel, type ChatState } from "../api";
 import { conversationStatus } from "../chat/conversation";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { plural } from "../ui/format";
+import { checkFailed, checkWords, useRunChecks } from "./useRunChecks";
 
 const busy = (chat: ChatState) =>
   chat.status === "running" || chat.status === "stopping";
@@ -51,6 +52,7 @@ export default function RunSummary({
   const [confirming, setConfirming] = useState(false);
   const [working, setWorking] = useState(false);
   const [result, setResult] = useState("");
+  const checks = useRunChecks(chats);
   // Read again when a part starts or stops working.
   const states = chats.map((chat) => `${chat.id}:${chat.status}`).join();
   useEffect(() => {
@@ -103,10 +105,12 @@ export default function RunSummary({
       !change.partial &&
       change.files.length > 0 &&
       !clashes[chat.id] &&
-      !chat.copy?.brought
+      !chat.copy?.brought &&
+      !checkFailed(checks.checks[chat.id])
     );
   });
   const running = chats.filter(busy).length;
+  const finished = chats.filter((chat) => !busy(chat) && chat.copy);
 
   async function bringBack() {
     setWorking(true);
@@ -156,6 +160,41 @@ export default function RunSummary({
             : "Nothing to bring back yet"}
         </button>
       </div>
+      <div className="run-checks">
+        {checks.commands && !checks.commands.length ? (
+          <span>
+            The project offers no command to check with. Run one from a
+            part&apos;s Run panel.
+          </span>
+        ) : (
+          <>
+            <label>
+              <span>Check with</span>
+              <select
+                className="field"
+                value={checks.command}
+                disabled={!checks.commands || checks.checking}
+                onChange={(e) => checks.setCommand(e.target.value)}
+              >
+                {(checks.commands || []).map((item) => (
+                  <option key={item.command} value={item.command}>
+                    {item.label} ({item.command})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="button secondary"
+              disabled={!checks.command || !finished.length || checks.checking}
+              onClick={() => void checks.run(finished)}
+            >
+              {checks.checking
+                ? "Checking…"
+                : `Run checks in ${plural(finished.length, "finished part")}`}
+            </button>
+          </>
+        )}
+      </div>
       <ul>
         {chats.map((chat) => {
           const change = changes[chat.id];
@@ -182,6 +221,29 @@ export default function RunSummary({
                           ? plural(change.files.length, "changed file")
                           : "No changes"}
                 {chat.copy?.brought ? " · brought back" : ""}
+              </span>
+              <span
+                className={`run-part-check ${
+                  checkFailed(checks.checks[chat.id]) ? "failed" : ""
+                }`}
+              >
+                {checkWords(checks.checks[chat.id])}
+                {checkFailed(checks.checks[chat.id]) &&
+                  !("error" in checks.checks[chat.id]) &&
+                  (checks.sent[chat.id] === "sent" ? (
+                    <small>Failure sent</small>
+                  ) : (
+                    <button
+                      className="text-button"
+                      disabled={busy(chat)}
+                      onClick={() => void checks.sendFailure(chat)}
+                    >
+                      Send the failure to {toolLabel(chat.tool)}
+                    </button>
+                  ))}
+                {checks.sent[chat.id] && checks.sent[chat.id] !== "sent" && (
+                  <small role="alert">{checks.sent[chat.id]}</small>
+                )}
               </span>
               {clash && (
                 <p className="run-part-clash">
