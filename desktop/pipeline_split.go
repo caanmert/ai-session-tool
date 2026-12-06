@@ -10,7 +10,8 @@ import (
 // A split task is a guided task whose planner divides the work into parts
 // that run in parallel, each in its own work copy, instead of planning one
 // build. ais reads the parts from the plan; the user edits them and starts
-// them as a parallel run (see NewChatInRun). Nothing starts on its own.
+// them as a parallel run, within limits (see run_limits.go). Nothing starts
+// on its own.
 
 // PlanPart is one part of a split task, ready to give to an agent.
 type PlanPart struct {

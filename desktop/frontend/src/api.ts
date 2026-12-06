@@ -308,6 +308,33 @@ export type WorkCopy = {
   /** The parallel run this conversation is a task of, by name. */
   run?: string;
 };
+/** Bounds chosen for a parallel run; 0 is no limit. */
+export type RunLimits = {
+  /** Parts that work at once. */
+  agents: number;
+  /** Each part's working time, across its turns. */
+  minutes: number;
+  /** Messages each part takes, its task included. */
+  turns: number;
+};
+/** One part's bounds and what it has used of them. */
+export type PartLimits = {
+  /** The part's place in the run, from 1. */
+  part: number;
+  agents?: number;
+  minutes?: number;
+  turns?: number;
+  /** Working time used, in milliseconds. */
+  worked?: number;
+  /** Messages taken so far. */
+  sent?: number;
+  /** The part's task, while it waits for a free agent. */
+  waiting?: string;
+  /** Set when the part was stopped at its time limit. */
+  timedOut?: boolean;
+};
+/** The parts a run started with, and what went wrong after the first. */
+export type RunStart = { chats: ChatState[]; problem?: string };
 /** A work copy as Settings lists it. */
 export type WorkCopyInfo = {
   chatId: string;
@@ -618,6 +645,8 @@ export type ChatState = {
   pipeline?: PipelineLink;
   /** Set when the conversation works in its own copy of the project. */
   copy?: WorkCopy;
+  /** Bounds of a part of a parallel run. */
+  limits?: PartLimits;
   review?: ReviewState;
   updatedAt: string;
   shortened: boolean;
@@ -783,12 +812,21 @@ export interface Backend {
   GitHubIssue(project: string, number: number): Promise<GitHubIssueDetail>;
   /** Starts a conversation in a new copy (Git worktree) of the project. */
   NewChatInCopy(project: string, tool: ToolName): Promise<ChatState>;
-  /** The same, as one task of a parallel run grouped by the run's name. */
-  NewChatInRun(
+  /**
+   * Starts a parallel run: one part per task, each in its own copy, within
+   * the limits. Parts beyond the agent limit wait and start as others finish.
+   */
+  StartParallelRun(
     project: string,
     tool: ToolName,
     run: string,
-  ): Promise<ChatState>;
+    tasks: string[],
+    limits: RunLimits,
+  ): Promise<RunStart>;
+  /** Starts a part's run's waiting parts, as its agent limit allows. */
+  StartWaitingParts(chatId: string): Promise<void>;
+  /** Removes a part's time and turn limits. */
+  LiftPartLimits(chatId: string): Promise<void>;
   /** What bringing a copy back would change. Only reads. */
   CopyChanges(chatId: string): Promise<ReviewSnapshot>;
   /** Applies a copy's changes to the project, uncommitted; all or none. */
@@ -1013,8 +1051,10 @@ export const api: Backend = {
   RunSchedule: async (id) => backend().RunSchedule(id),
   NewChatInCopy: async (project, tool) =>
     backend().NewChatInCopy(project, tool),
-  NewChatInRun: async (project, tool, run) =>
-    backend().NewChatInRun(project, tool, run),
+  StartParallelRun: async (project, tool, run, tasks, limits) =>
+    backend().StartParallelRun(project, tool, run, tasks, limits),
+  StartWaitingParts: async (chatId) => backend().StartWaitingParts(chatId),
+  LiftPartLimits: async (chatId) => backend().LiftPartLimits(chatId),
   CopyChanges: async (chatId) => backend().CopyChanges(chatId),
   BringBackCopy: async (chatId) => backend().BringBackCopy(chatId),
   RemoveCopy: async (chatId, discard) => backend().RemoveCopy(chatId, discard),

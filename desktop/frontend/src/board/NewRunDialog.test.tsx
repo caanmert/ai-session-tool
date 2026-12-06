@@ -30,13 +30,10 @@ async function fill(tasks: string[]) {
   }
 }
 
-test("starts one conversation per task in its own copy, grouped by the run", async () => {
-  const create = vi
-    .spyOn(api, "NewChatInRun")
-    .mockResolvedValueOnce(chat("one"))
-    .mockResolvedValueOnce(chat("two"))
-    .mockResolvedValueOnce(chat("three"));
-  const send = vi.spyOn(api, "SendChat").mockResolvedValue(undefined);
+test("starts the run's tasks within the limits chosen", async () => {
+  const run = vi.spyOn(api, "StartParallelRun").mockResolvedValue({
+    chats: [chat("one"), chat("two"), chat("three")],
+  });
   const started = vi.fn();
   render(
     <NewRunDialog
@@ -49,18 +46,23 @@ test("starts one conversation per task in its own copy, grouped by the run", asy
   const start = screen.getByRole("button", { name: "Start tasks" });
   expect(start).toBeDisabled();
   await fill(["Retry with backoff", "Log each retry", "Document it"]);
+  // All at once, 30 minutes and 3 turns per part unless changed.
+  expect(screen.getByLabelText("Agents at once")).toHaveValue("0");
+  expect(screen.getByLabelText("Time per part")).toHaveValue("30");
+  expect(screen.getByLabelText("Turns per part")).toHaveValue("3");
+  await userEvent.selectOptions(screen.getByLabelText("Agents at once"), "2");
+  await userEvent.selectOptions(
+    screen.getByLabelText("Time per part"),
+    "No limit",
+  );
   await userEvent.click(screen.getByRole("button", { name: "Start 3 tasks" }));
-  expect(create).toHaveBeenCalledTimes(3);
-  expect(create).toHaveBeenCalledWith(
+  expect(run).toHaveBeenCalledWith(
     "/work/checkout",
     "codex",
     "checkout-retries",
+    ["Retry with backoff", "Log each retry", "Document it"],
+    { agents: 2, minutes: 0, turns: 3 },
   );
-  expect(send.mock.calls).toEqual([
-    ["one", "Retry with backoff"],
-    ["two", "Log each retry"],
-    ["three", "Document it"],
-  ]);
   expect(started).toHaveBeenCalledWith(
     "checkout-retries",
     [chat("one"), chat("two"), chat("three")],
@@ -68,11 +70,11 @@ test("starts one conversation per task in its own copy, grouped by the run", asy
   );
 });
 
-test("says which task did not start and keeps the ones that did", async () => {
-  vi.spyOn(api, "NewChatInRun")
-    .mockResolvedValueOnce(chat("one"))
-    .mockRejectedValueOnce(new Error("the copy could not be created"));
-  vi.spyOn(api, "SendChat").mockResolvedValue(undefined);
+test("passes on what went wrong after the first part", async () => {
+  vi.spyOn(api, "StartParallelRun").mockResolvedValue({
+    chats: [chat("one")],
+    problem: "Created 1 of 2 parts. Part 2 could not be created: no space",
+  });
   const started = vi.fn();
   render(
     <NewRunDialog
@@ -87,14 +89,12 @@ test("says which task did not start and keeps the ones that did", async () => {
   expect(started).toHaveBeenCalledWith(
     "checkout-retries",
     [chat("one")],
-    expect.stringMatching(
-      /^Started 1 of 2 tasks\. Task 2 could not start: the copy could not be created/,
-    ),
+    "Created 1 of 2 parts. Part 2 could not be created: no space",
   );
 });
 
 test("when nothing starts, the dialog stays open with the reason", async () => {
-  vi.spyOn(api, "NewChatInRun").mockRejectedValue(
+  vi.spyOn(api, "StartParallelRun").mockRejectedValue(
     new Error("a separate copy needs a Git repository"),
   );
   const started = vi.fn();
