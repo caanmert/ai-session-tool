@@ -155,7 +155,32 @@ export type TurnStats = {
   /** Claude Code's estimate at API prices; not a subscription charge. */
   costUsd?: number;
 };
+/** What ais sent to the agent with one message. */
+export type SentTurn = {
+  tool: string;
+  /** Where the agent worked; absent for a review, run in an empty folder. */
+  folder?: string;
+  review?: boolean;
+  resumed?: boolean;
+  /** ais chose the model; otherwise the agent used its own setting. */
+  configured?: boolean;
+  /** Empty with `configured`: the agent's default model. */
+  model?: string;
+  effort?: string;
+  /** What the agent may do, in words. */
+  permissions: string;
+  webSearch?: string;
+  /** Size of the message text sent. */
+  bytes: number;
+  /** The message as sent, when the conversation shows something else. */
+  text?: string;
+  /** A review's captured diff followed the text. */
+  withDiff?: boolean;
+  images?: { name: string; mediaType: string; bytes: number }[];
+};
 export type ChatMessage = {
+  /** What was sent to the agent with a user's message; absent on older ones. */
+  sent?: SentTurn;
   /** Names of images attached to a user message. */
   images?: string[];
   /** On the message that started a turn, once that turn has ended. */

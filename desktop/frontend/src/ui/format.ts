@@ -83,3 +83,17 @@ export function plural(count: number, one: string, many = `${one}s`) {
 export function basename(path: string) {
   return path.split("/").filter(Boolean).at(-1) || path;
 }
+
+/** Bytes as "820 KB", "1.4 GB". */
+export function byteSize(bytes: number) {
+  const units = ["bytes", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
+  return unit === 0
+    ? `${bytes} bytes`
+    : `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+}
