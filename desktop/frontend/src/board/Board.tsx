@@ -18,6 +18,7 @@ import {
   type Tool,
 } from "../api";
 import { resetClock, tightest } from "../usage/limits";
+import RunSummary from "./RunSummary";
 
 const projectName = (path: string) =>
   path.split("/").filter(Boolean).at(-1) || path;
@@ -356,6 +357,7 @@ export default function Board({
           </select>
         </label>
       )}
+      {showRun && <RunSummary run={showRun} chats={shown} onOpen={onOpen} />}
       <div className="capacity-row">
         {tools.map((tool) => {
           const mine = chats.filter((chat) => chat.tool === tool.name);

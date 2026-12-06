@@ -1,0 +1,238 @@
+import { useEffect, useState } from "react";
+import AgentMark from "../AgentMark";
+import Icon from "../Icon";
+import { api, errorText, toolLabel, type ChatState } from "../api";
+import { conversationStatus } from "../chat/conversation";
+import ConfirmDialog from "../ui/ConfirmDialog";
+import { plural } from "../ui/format";
+
+const busy = (chat: ChatState) =>
+  chat.status === "running" || chat.status === "stopping";
+
+/** What each part changed, read from its copy: paths, or why not. */
+type Changes = { files: string[]; partial: boolean } | { error: string };
+
+/**
+ * Which other parts changed each part's files. Only parts whose changes
+ * were read count; a file changed by two parts can't come back from both.
+ */
+export function overlaps(changes: Record<string, string[]>) {
+  const byFile = new Map<string, string[]>();
+  for (const [id, files] of Object.entries(changes))
+    for (const file of files)
+      byFile.set(file, [...(byFile.get(file) || []), id]);
+  const result: Record<string, { file: string; with: string[] }[]> = {};
+  for (const [file, ids] of byFile)
+    if (ids.length > 1)
+      for (const id of ids)
+        (result[id] ||= []).push({
+          file,
+          with: ids.filter((other) => other !== id),
+        });
+  return result;
+}
+
+/**
+ * A parallel run at a glance, above the board when one run is shown: what
+ * each part changed, which parts touch the same files, and bringing back the
+ * finished parts that don't. Nothing is committed or merged.
+ */
+export default function RunSummary({
+  run,
+  chats,
+  onOpen,
+}: {
+  run: string;
+  chats: ChatState[];
+  onOpen: (id: string) => void;
+}) {
+  const [changes, setChanges] = useState<Record<string, Changes>>({});
+  const [revision, setRevision] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [result, setResult] = useState("");
+  // Read again when a part starts or stops working.
+  const states = chats.map((chat) => `${chat.id}:${chat.status}`).join();
+  useEffect(() => {
+    let active = true;
+    for (const chat of chats) {
+      if (busy(chat) || !chat.copy) continue;
+      api
+        .CopyChanges(chat.id)
+        .then((snapshot) => {
+          if (!active) return;
+          setChanges((all) => ({
+            ...all,
+            [chat.id]: {
+              files: snapshot.files.map((file) => file.path),
+              partial: !!snapshot.partial,
+            },
+          }));
+        })
+        .catch(
+          (e) =>
+            active &&
+            setChanges((all) => ({
+              ...all,
+              [chat.id]: { error: errorText(e) },
+            })),
+        );
+    }
+    return () => {
+      active = false;
+    };
+    // chats is read through states, which changes when a part's state does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [states, revision]);
+
+  const read: Record<string, string[]> = {};
+  for (const chat of chats) {
+    const change = changes[chat.id];
+    if (change && "files" in change && !busy(chat))
+      read[chat.id] = change.files;
+  }
+  const clashes = overlaps(read);
+  const titleOf = (id: string) =>
+    chats.find((chat) => chat.id === id)?.title || "another part";
+  const ready = chats.filter((chat) => {
+    const change = changes[chat.id];
+    return (
+      !busy(chat) &&
+      change &&
+      "files" in change &&
+      !change.partial &&
+      change.files.length > 0 &&
+      !clashes[chat.id] &&
+      !chat.copy?.brought
+    );
+  });
+  const running = chats.filter(busy).length;
+
+  async function bringBack() {
+    setWorking(true);
+    const done: string[] = [];
+    const failed: string[] = [];
+    for (const chat of ready) {
+      try {
+        await api.BringBackCopy(chat.id);
+        done.push(chat.title || "a part");
+      } catch (e) {
+        failed.push(`${chat.title || "A part"}: ${errorText(e)}`);
+      }
+    }
+    setWorking(false);
+    setConfirming(false);
+    setResult(
+      [
+        done.length
+          ? `Brought back ${plural(done.length, "part")} as uncommitted changes.`
+          : "",
+        ...failed,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+    setRevision((n) => n + 1);
+  }
+
+  return (
+    <section className="run-summary" aria-labelledby="run-summary-title">
+      <div className="run-summary-head">
+        <h2 id="run-summary-title">
+          <Icon name="branch" size={14} />
+          {run}
+        </h2>
+        <span>
+          {plural(chats.length, "part")}
+          {running ? ` · ${running} running` : ""}
+        </span>
+        <button
+          className="button primary"
+          disabled={!ready.length || working}
+          onClick={() => setConfirming(true)}
+        >
+          {ready.length
+            ? `Bring back ${plural(ready.length, "part")} without overlaps…`
+            : "Nothing to bring back yet"}
+        </button>
+      </div>
+      <ul>
+        {chats.map((chat) => {
+          const change = changes[chat.id];
+          const clash = clashes[chat.id];
+          return (
+            <li key={chat.id}>
+              <button className="run-part" onClick={() => onOpen(chat.id)}>
+                <AgentMark tool={chat.tool} dot />
+                <strong>{chat.title || "New conversation"}</strong>
+              </button>
+              <span className="run-part-state">
+                {toolLabel(chat.tool)} · {conversationStatus(chat)}
+              </span>
+              <span className="run-part-files">
+                {busy(chat)
+                  ? "Still working"
+                  : !change
+                    ? "Reading changes…"
+                    : "error" in change
+                      ? `Changes unreadable: ${change.error}`
+                      : change.partial
+                        ? "Too many changes to check here"
+                        : change.files.length
+                          ? plural(change.files.length, "changed file")
+                          : "No changes"}
+                {chat.copy?.brought ? " · brought back" : ""}
+              </span>
+              {clash && (
+                <p className="run-part-clash">
+                  <Icon name="alert" size={12} />
+                  Shares <code>{clash[0].file}</code>
+                  {clash.length > 1
+                    ? ` and ${clash.length - 1} more`
+                    : ""} with {clash[0].with.map(titleOf).join(", ")}. Bring
+                  back one, then ask the other to redo its part on top.
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {result && (
+        <p className="run-summary-result" role="status">
+          {result}
+        </p>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title={`Bring back ${plural(ready.length, "part")}?`}
+          confirmLabel={`Bring back ${plural(ready.length, "part")}`}
+          cancelLabel="Cancel"
+          busy={working}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => void bringBack()}
+        >
+          <p>
+            Each part&apos;s changes are applied to the project as uncommitted
+            changes, one part at a time: all of a part&apos;s files or none, and
+            never into files you have changed. Nothing is committed.
+          </p>
+          <ul className="restore-list">
+            {ready.map((chat) => {
+              const change = changes[chat.id];
+              return (
+                <li key={chat.id}>
+                  <code>{chat.title || chat.copy?.branch}</code>
+                  <small>
+                    {change && "files" in change
+                      ? plural(change.files.length, "file")
+                      : ""}
+                  </small>
+                </li>
+              );
+            })}
+          </ul>
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
