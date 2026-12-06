@@ -15,7 +15,7 @@ func TestCopyLifecycle(t *testing.T) {
 	ctx := context.Background()
 	// The user's own uncommitted work stays in the project and out of the copy.
 	writeFile(t, filepath.Join(repo.dir, "keep.txt"), "four, the user's\n")
-	state, err := m.createCopy(ctx, repo.dir, "codex")
+	state, err := m.createCopy(ctx, repo.dir, "codex", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,10 +82,10 @@ func TestCopyRefusals(t *testing.T) {
 	m := newChats(t.TempDir())
 	t.Cleanup(m.close)
 	ctx := context.Background()
-	if _, err := m.createCopy(ctx, t.TempDir(), "codex"); err == nil {
+	if _, err := m.createCopy(ctx, t.TempDir(), "codex", ""); err == nil {
 		t.Fatal("a folder that is not a repository has no copy")
 	}
-	state, err := m.createCopy(ctx, repo.dir, "claude")
+	state, err := m.createCopy(ctx, repo.dir, "claude", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,5 +126,45 @@ func TestCopyRefusals(t *testing.T) {
 	plain := createChat(t, m, repo.dir, "codex", "")
 	if _, err := m.bringBack(ctx, plain.ID); err == nil || !strings.Contains(err.Error(), "project itself") {
 		t.Fatalf("not a copy: %v", err)
+	}
+}
+
+func TestCopyInARun(t *testing.T) {
+	repo := newGitRepo(t)
+	m := newChats(t.TempDir())
+	t.Cleanup(m.close)
+	ctx := context.Background()
+	first, err := m.createCopy(ctx, repo.dir, "codex", "checkout-retries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := m.createCopy(ctx, repo.dir, "claude", "checkout-retries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each task has its own copy and branch; the run's name groups them.
+	if first.Copy.Run != "checkout-retries" || second.Copy.Run != "checkout-retries" {
+		t.Fatalf("runs: %q %q", first.Copy.Run, second.Copy.Run)
+	}
+	if first.Copy.Worktree == second.Copy.Worktree || first.Copy.Branch == second.Copy.Branch {
+		t.Fatalf("tasks must not share a copy: %+v %+v", first.Copy, second.Copy)
+	}
+}
+
+func TestRunName(t *testing.T) {
+	for in, want := range map[string]string{
+		"  checkout-retries ":            "checkout-retries",
+		"":                               "name the run",
+		"two\nlines":                     "a run's name is one line",
+		strings.Repeat("x", 61):          "a run's name is at most 60 characters",
+		"Retries, logging and docs 2026": "Retries, logging and docs 2026",
+	} {
+		got, err := runName(in)
+		if err != nil {
+			got = err.Error()
+		}
+		if got != want {
+			t.Errorf("runName(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

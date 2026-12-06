@@ -389,7 +389,8 @@ kbd {
 .workspace-title {
   min-width: 0;
 }
-.workspace-header > .button {
+.workspace-header > .button,
+.workspace-actions {
   flex-shrink: 0;
 }
 .workspace-header h1 {
@@ -979,4 +980,8 @@ button.search:hover {
   flex-shrink: 0;
   font-size: var(--text-sm);
   color: var(--muted);
+}
+.workspace-actions {
+  display: flex;
+  gap: 8px;
 }

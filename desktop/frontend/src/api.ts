@@ -305,6 +305,8 @@ export type WorkCopy = {
   branch: string;
   worktree: string;
   brought?: string;
+  /** The parallel run this conversation is a task of, by name. */
+  run?: string;
 };
 /** A reusable message; {project}, {branch} and {changed files} are filled in. */
 export type SavedPrompt = { id: string; name: string; text: string };
@@ -748,6 +750,12 @@ export interface Backend {
   GitHubIssue(project: string, number: number): Promise<GitHubIssueDetail>;
   /** Starts a conversation in a new copy (Git worktree) of the project. */
   NewChatInCopy(project: string, tool: ToolName): Promise<ChatState>;
+  /** The same, as one task of a parallel run grouped by the run's name. */
+  NewChatInRun(
+    project: string,
+    tool: ToolName,
+    run: string,
+  ): Promise<ChatState>;
   /** What bringing a copy back would change. Only reads. */
   CopyChanges(chatId: string): Promise<ReviewSnapshot>;
   /** Applies a copy's changes to the project, uncommitted; all or none. */
@@ -958,6 +966,8 @@ export const api: Backend = {
   RunSchedule: async (id) => backend().RunSchedule(id),
   NewChatInCopy: async (project, tool) =>
     backend().NewChatInCopy(project, tool),
+  NewChatInRun: async (project, tool, run) =>
+    backend().NewChatInRun(project, tool, run),
   CopyChanges: async (chatId) => backend().CopyChanges(chatId),
   BringBackCopy: async (chatId) => backend().BringBackCopy(chatId),
   RemoveCopy: async (chatId, discard) => backend().RemoveCopy(chatId, discard),

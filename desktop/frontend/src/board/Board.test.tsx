@@ -226,3 +226,46 @@ test("shows parallel-run tasks in the same columns, with process state and atten
   );
   expect(openRun).toHaveBeenCalledWith("ais-new", "task-3");
 });
+
+test("tasks of a parallel run carry its name and can be shown on their own", async () => {
+  const copy = (run?: string) => ({
+    project: "/work/checkout",
+    base: "abc",
+    branch: "ais/1",
+    worktree: "/data/copies/1/checkout",
+    run,
+  });
+  render(
+    <Board
+      chats={[
+        chat("a", { status: "running", copy: copy("checkout-retries") }),
+        chat("b", { status: "idle", copy: copy("checkout-retries") }),
+        chat("c", { status: "idle" }),
+      ]}
+      tools={tools}
+      onOpen={vi.fn()}
+      onOpenRun={vi.fn()}
+    />,
+  );
+  const card = screen.getByRole("article", { name: "Task a, Codex" });
+  expect(within(card).getByText("checkout-retries")).toBeVisible();
+  expect(screen.getByRole("article", { name: "Task c, Codex" })).toBeVisible();
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: "Show" }),
+    "checkout-retries",
+  );
+  expect(screen.queryByRole("article", { name: "Task c, Codex" })).toBeNull();
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+});
+
+test("without runs there is no run filter", () => {
+  render(
+    <Board
+      chats={[chat("c", { status: "idle" })]}
+      tools={tools}
+      onOpen={vi.fn()}
+      onOpenRun={vi.fn()}
+    />,
+  );
+  expect(screen.queryByRole("combobox", { name: "Show" })).toBeNull();
+});

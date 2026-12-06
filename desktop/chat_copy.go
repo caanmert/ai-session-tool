@@ -33,6 +33,9 @@ type WorkCopy struct {
 	// Brought is a fingerprint of the changes last brought back, so removing
 	// the copy can tell whether anything since would be lost.
 	Brought string `json:"brought,omitempty"`
+	// Run names the parallel run the conversation was started in, if any;
+	// its conversations share it and are grouped by it.
+	Run string `json:"run,omitempty"`
 }
 
 // patchFrom is a folder's changes against a commit, including commits on top
@@ -108,7 +111,7 @@ func fingerprint(patch string) string {
 }
 
 // createCopy starts a conversation in a new worktree of the project.
-func (m *chatManager) createCopy(ctx context.Context, project, tool string) (ChatState, error) {
+func (m *chatManager) createCopy(ctx context.Context, project, tool, run string) (ChatState, error) {
 	if m.dataDir == "" {
 		return ChatState{}, errors.New("copies need the app's data folder")
 	}
@@ -125,7 +128,7 @@ func (m *chatManager) createCopy(ctx context.Context, project, tool string) (Cha
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return ChatState{}, err
 	}
-	copy := WorkCopy{Project: root, Base: base, Branch: "ais/" + short, Worktree: filepath.Join(dir, filepath.Base(root))}
+	copy := WorkCopy{Project: root, Base: base, Branch: "ais/" + short, Worktree: filepath.Join(dir, filepath.Base(root)), Run: run}
 	if _, err := gitRun(ctx, root, "worktree", "add", "-b", copy.Branch, copy.Worktree, base); err != nil {
 		_ = os.RemoveAll(dir)
 		return ChatState{}, fmt.Errorf("the copy could not be created: %w", err)
@@ -262,7 +265,44 @@ func (a *App) NewChatInCopy(project, tool string) (ChatState, error) {
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 	defer cancel()
-	return a.chats.createCopy(ctx, project, tool)
+	return a.chats.createCopy(ctx, project, tool, "")
+}
+
+// runName checks a parallel run's name: one line, at most 60 characters.
+func runName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		return "", errors.New("name the run")
+	case strings.ContainsAny(name, "\r\n"):
+		return "", errors.New("a run's name is one line")
+	case len([]rune(name)) > 60:
+		return "", errors.New("a run's name is at most 60 characters")
+	}
+	return name, nil
+}
+
+// NewChatInRun starts a conversation in its own copy of the project as one
+// task of a parallel run: the same as NewChatInCopy, grouped by the run's
+// name. Each task is reviewed, brought back and removed on its own.
+func (a *App) NewChatInRun(project, tool, run string) (ChatState, error) {
+	name, err := runName(run)
+	if err != nil {
+		return ChatState{}, err
+	}
+	if err := a.chatReady(); err != nil {
+		return ChatState{}, err
+	}
+	cmd, err := a.service.NewSession(tool, project)
+	if err != nil {
+		return ChatState{}, err
+	}
+	if err = launch.Check(cmd); err != nil {
+		return ChatState{}, err
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
+	defer cancel()
+	return a.chats.createCopy(ctx, project, tool, name)
 }
 
 // CopyChanges shows what bringing a copy back would change. Changes nothing.

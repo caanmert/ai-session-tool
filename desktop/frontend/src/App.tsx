@@ -4,6 +4,7 @@ import ChatWorkspace, { chatBusy } from "./ChatWorkspace";
 import { useNarrow } from "./ui/useNarrow";
 import SavedWorkspace from "./SavedWorkspace";
 import SinceYouLeft, { useSinceYouLeft } from "./shell/SinceYouLeft";
+import NewRunDialog from "./board/NewRunDialog";
 import { useAppearance } from "./Appearance";
 import { storeDraft } from "./useChatDraft";
 import { lastAgent, rememberAgent } from "./shell/lastAgent";
@@ -166,6 +167,7 @@ export default function App() {
   const [chats, setChats] = useState<ChatState[]>([]);
   // What changed in the open conversations while the window was away.
   const away = useSinceYouLeft(chats);
+  const [showNewRun, setShowNewRun] = useState(false);
   const [activeChat, setActiveChat] = useState("");
   // Two conversations side by side. activeChat stays the focused one; split
   // names both panes, in order. Shown on wide windows while one of them is
@@ -1169,13 +1171,22 @@ export default function App() {
               </p>
             </div>
             {page === "board" && (
-              <button
-                className="button secondary"
-                onClick={() => setShowRuns(true)}
-              >
-                <Icon name="branch" size={15} />
-                Parallel runs
-              </button>
+              <div className="workspace-actions">
+                <button
+                  className="button secondary"
+                  onClick={() => setShowNewRun(true)}
+                >
+                  <Icon name="plus" size={15} />
+                  New parallel run
+                </button>
+                <button
+                  className="button secondary"
+                  onClick={() => setShowRuns(true)}
+                >
+                  <Icon name="branch" size={15} />
+                  Parallel runs
+                </button>
+              </div>
             )}
             {page === "history" && (
               <button
@@ -1369,6 +1380,24 @@ export default function App() {
           commands={commands}
           search={searchConversations}
           onClose={() => setShowPalette(false)}
+        />
+      )}
+      {showNewRun && (
+        <NewRunDialog
+          projects={snapshot?.projects || []}
+          tools={snapshot?.tools || []}
+          project={project}
+          onClose={() => setShowNewRun(false)}
+          onStarted={(_run, started, problem) => {
+            setChats((items) => [
+              ...items,
+              ...started.filter(
+                (chat) => !items.some((item) => item.id === chat.id),
+              ),
+            ]);
+            setShowNewRun(false);
+            if (problem) setError(problem);
+          }}
         />
       )}
       {showLibrary && (

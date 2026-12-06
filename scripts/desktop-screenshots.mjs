@@ -1766,6 +1766,23 @@ try {
   await page.screenshot({
     path: join(tmpdir(), `ais-board-small${suffix}.png`),
   });
+  // New parallel run fits the minimum window and reads in both themes.
+  await page.getByRole("button", { name: "New parallel run" }).click();
+  const newRun = page.getByRole("dialog", { name: "New parallel run" });
+  await newRun
+    .getByRole("textbox", { name: "Task 1" })
+    .fill("Retry webhook deliveries");
+  await checkContrast();
+  if (
+    await newRun.evaluate(
+      (dialog) => dialog.getBoundingClientRect().bottom > innerHeight + 1,
+    )
+  )
+    throw Error("New parallel run is cut off at 960×640");
+  await page.screenshot({
+    path: join(tmpdir(), `ais-new-run-small${suffix}.png`),
+  });
+  await newRun.getByRole("button", { name: "Cancel" }).click();
   await resize(1360, 900);
   await page.screenshot({ path: `${screenshots}/desktop-board${suffix}.png` });
   await resize(960, 640);
