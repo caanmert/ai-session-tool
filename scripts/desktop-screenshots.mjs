@@ -954,6 +954,37 @@ try {
             },
           ],
           SetSavedPrompts: async () => {},
+          WorkCopies: async () => [
+            {
+              chatId: "copy-1",
+              title: "Make checkout retries safe",
+              tool: "codex",
+              project: "/projects/checkout",
+              branch: "ais/1a2b3c4d",
+              worktree: "/data/copies/1a2b3c4d/checkout",
+              run: "checkout-retries",
+              open: true,
+              busy: false,
+              size: 182_000_000,
+              changedAt: new Date(Date.now() - 3_600_000).toISOString(),
+              files: 3,
+              unbrought: true,
+            },
+            {
+              chatId: "copy-2",
+              title: "Test permanent payment failures",
+              tool: "claude",
+              project: "/projects/checkout",
+              branch: "ais/5e6f7a8b",
+              worktree: "/data/copies/5e6f7a8b/checkout",
+              open: false,
+              busy: false,
+              size: 176_400_000,
+              changedAt: new Date(Date.now() - 86_400_000).toISOString(),
+              files: 2,
+              unbrought: false,
+            },
+          ],
           Schedules: async () => {
             const at = (days, hour) => {
               const d = new Date();
@@ -1055,6 +1086,18 @@ try {
     throw Error(`Settings contrast: ${JSON.stringify(settingsContrast)}`);
   await page.screenshot({
     path: `${screenshots}/desktop-settings${suffix}.png`,
+  });
+  // Work copies, further down Settings.
+  const copies = page.locator("section", {
+    has: page.locator("#settings-copies"),
+  });
+  await copies.getByText("3 files not brought back").waitFor();
+  await copies.scrollIntoViewIfNeeded();
+  const copiesContrast = await page.evaluate(contrastFailures);
+  if (copiesContrast.length)
+    throw Error(`Work copies contrast: ${JSON.stringify(copiesContrast)}`);
+  await page.screenshot({
+    path: join(tmpdir(), `ais-work-copies${suffix}.png`),
   });
   // Saved prompts, further down Settings.
   const savedPrompts = page.getByRole("region", { name: "Saved prompts" });
