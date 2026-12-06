@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "../Icon";
+import NewRunDialog from "../board/NewRunDialog";
 import {
   api,
   errorText,
@@ -30,10 +31,29 @@ export function stepStates(
   }
 }
 
+/** A run's name from the task: its first line, up to 60 characters. */
+export function runNameFor(task: string) {
+  const line = task.trim().split("\n")[0].trim();
+  return line.length > 60 ? `${line.slice(0, 59).trimEnd()}…` : line;
+}
+
 /** What the task is waiting for, in words. */
 export function stepNote(view: Pipeline) {
   const planner = toolLabel(view.planner);
   const builder = toolLabel(view.builder);
+  if (view.split) {
+    const parts = view.parts?.length || 0;
+    if (view.run)
+      return `The parts run as “${view.run}”. Review and bring back each one from the Agents board.`;
+    switch (view.step) {
+      case "planning":
+        return `${planner} is splitting the task into parts. It changes nothing.`;
+      case "unplanned":
+        return `Planning ended without parts. Ask ${planner} for them in this conversation.`;
+      default:
+        return `${parts === 1 ? "1 part is" : `${parts} parts are`} ready. Check them, then run them in parallel, each in its own copy.`;
+    }
+  }
   switch (view.step) {
     case "planning":
       return `${planner} is planning. It changes nothing.`;
@@ -80,6 +100,7 @@ export default function PipelineStrip({
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string>();
   const [building, setBuilding] = useState(false);
+  const [splitting, setSplitting] = useState(false);
   // Read again when this conversation changes, and now and then while shown,
   // since the other steps' conversations change too.
   useEffect(() => {
@@ -116,21 +137,40 @@ export default function PipelineStrip({
       setBuilding(false);
     }
   }
-  const states = view ? stepStates(view.step) : undefined;
-  const steps = view
-    ? [
-        { label: "Plan", tool: view.planner, chatId: view.planChat },
-        { label: "Build", tool: view.builder, chatId: view.buildChat },
-        { label: "Review", tool: view.planner, chatId: view.reviewChat },
-      ]
-    : [];
+  const split = !!view?.split;
+  const states: StepState[] | undefined = !view
+    ? undefined
+    : split
+      ? view.run
+        ? ["done", "done"]
+        : view.step === "planned"
+          ? ["done", "now"]
+          : ["now", "next"]
+      : stepStates(view.step);
+  const steps = !view
+    ? []
+    : split
+      ? [
+          { label: "Plan", tool: view.planner, chatId: view.planChat },
+          { label: "Parts", tool: view.builder, chatId: undefined },
+        ]
+      : [
+          { label: "Plan", tool: view.planner, chatId: view.planChat },
+          { label: "Build", tool: view.builder, chatId: view.buildChat },
+          { label: "Review", tool: view.planner, chatId: view.reviewChat },
+        ];
   const inBuild = !!view && chat.id === view.buildChat;
   return (
     <section className="pipeline-strip" aria-label="Guided task">
       <ol className="pipeline-steps">
         {steps.map((step, i) => {
           const here = step.chatId === chat.id;
-          const label = `${step.label} · ${toolLabel(step.tool)}`;
+          const label =
+            split && step.label === "Parts"
+              ? view?.run
+                ? `Parts · ${view.run}`
+                : "Parts"
+              : `${step.label} · ${toolLabel(step.tool)}`;
           return (
             <li key={step.label} className={states?.[i]}>
               <span className="pipeline-mark" aria-hidden="true">
@@ -160,7 +200,49 @@ export default function PipelineStrip({
           {stepNote(view)}
         </p>
       )}
-      {view?.step === "planned" && editing === undefined && (
+      {split && view?.step === "planned" && !view.run && (
+        <button className="button primary" onClick={() => setSplitting(true)}>
+          Run{" "}
+          {view.parts?.length === 1
+            ? "1 part"
+            : `${view.parts?.length || 0} parts`}{" "}
+          in parallel…
+        </button>
+      )}
+      {view && splitting && (
+        <NewRunDialog
+          projects={[
+            {
+              path: view.project,
+              name:
+                view.project.split("/").filter(Boolean).at(-1) || view.project,
+              sessions: 0,
+              available: true,
+              recent: true,
+            },
+          ]}
+          tools={[view.builder, view.planner].map((name) => ({
+            name,
+            path: "",
+            available: true,
+          }))}
+          project={view.project}
+          name={runNameFor(view.task)}
+          tasks={(view.parts || []).map((part) => part.prompt)}
+          tool={view.builder}
+          onClose={() => setSplitting(false)}
+          onStarted={(run, _chats, problem) => {
+            setSplitting(false);
+            api
+              .SetPipelineRun(view.id, run)
+              .then(() => api.PipelineView(view.id))
+              .then(setView)
+              .catch((e) => setError(errorText(e)));
+            if (problem) setError(problem);
+          }}
+        />
+      )}
+      {!split && view?.step === "planned" && editing === undefined && (
         <button
           className="button primary"
           onClick={() => setEditing(view.plan || "")}

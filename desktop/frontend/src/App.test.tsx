@@ -194,6 +194,8 @@ beforeEach(() => {
     NewChatInCopy: vi.fn(),
     NewChatInRun: vi.fn(),
     WorkCopies: vi.fn().mockResolvedValue([]),
+    StartSplitTask: vi.fn(),
+    SetPipelineRun: vi.fn(),
     CopyChanges: vi.fn(),
     BringBackCopy: vi.fn(),
     RemoveCopy: vi.fn(),
@@ -992,6 +994,7 @@ describe("desktop workflows", () => {
       "codex",
     );
     expect(backend.NewChat).not.toHaveBeenCalled();
+    expect(backend.StartSplitTask).not.toHaveBeenCalled();
     // The plan conversation opens; its steps show inside it.
     const sidebar = screen.getByRole("navigation", {
       name: "Open conversations",
@@ -1002,6 +1005,40 @@ describe("desktop workflows", () => {
     expect(
       screen.getByRole("region", { name: "Chat conversation" }),
     ).toBeVisible();
+  });
+  it("starts a split task when the plan is to be split into parts", async () => {
+    backend.StartSplitTask = vi.fn().mockResolvedValue({
+      ...live,
+      id: "split-chat",
+      title: "Split: Add a greeting",
+    });
+    render(<App />);
+    await screen.findByRole("heading", { name: "Retry webhook delivery" });
+    fireEvent.keyDown(document, { key: "n", metaKey: true });
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("radio", { name: /Plan, build, review/ }),
+    );
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText("Then"),
+      "split",
+    );
+    await userEvent.type(
+      within(dialog).getByLabelText("Task"),
+      "Add a greeting",
+    );
+    expect(
+      within(dialog).getByText(/splits the task into parts in Plan mode/),
+    ).toBeVisible();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /Start planning/ }),
+    );
+    expect(backend.StartSplitTask).toHaveBeenCalledWith(
+      "/demo/api",
+      "Add a greeting",
+      "claude",
+    );
+    expect(backend.StartPipeline).not.toHaveBeenCalled();
   });
   it("starts a comparison of both agents from New task", async () => {
     const side = (id: string, tool: "claude" | "codex") => ({

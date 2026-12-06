@@ -22,24 +22,37 @@ export default function NewRunDialog({
   projects,
   tools,
   project: initialProject = "",
+  name: initialName = "",
+  tasks: initialTasks,
+  tool: initialTool,
   onStarted,
   onClose,
 }: {
   projects: Project[];
   tools: Tool[];
   project?: string;
+  /** Filled in from a split task's plan, to edit before starting. */
+  name?: string;
+  tasks?: string[];
+  tool?: ToolName;
   /** The conversations that started; `problem` says what did not. */
   onStarted: (run: string, chats: ChatState[], problem: string) => void;
   onClose: () => void;
 }) {
   const usable = projects.filter((item) => item.available);
   const agents = tools.filter((tool) => tool.available);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [project, setProject] = useState(
     initialProject || usable[0]?.path || "",
   );
-  const [tool, setTool] = useState<ToolName | "">(agents[0]?.name || "");
-  const [tasks, setTasks] = useState(["", ""]);
+  const [tool, setTool] = useState<ToolName | "">(
+    agents.find((agent) => agent.name === initialTool)?.name ||
+      agents[0]?.name ||
+      "",
+  );
+  const [tasks, setTasks] = useState(
+    initialTasks?.length ? initialTasks.slice(0, MAX_TASKS) : ["", ""],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const nameBox = useRef<HTMLInputElement>(null);

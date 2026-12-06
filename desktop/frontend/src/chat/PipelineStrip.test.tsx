@@ -2,7 +2,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, ChatState, Pipeline } from "../api";
-import PipelineStrip, { stepNote, stepStates } from "./PipelineStrip";
+import PipelineStrip, {
+  runNameFor,
+  stepNote,
+  stepStates,
+} from "./PipelineStrip";
 
 const base: Pipeline = {
   id: "pl-1",
@@ -149,4 +153,77 @@ test("says when the task can't be read", async () => {
     />,
   );
   expect(await screen.findByRole("alert")).toHaveTextContent("is gone");
+});
+
+test("a split task offers its parts as a parallel run and records the run", async () => {
+  view = {
+    ...base,
+    split: true,
+    task: "Make checkout retries safe\nand log them",
+    parts: [
+      { title: "Retry helper", prompt: "Retry helper\n\nAdd src/retry.ts." },
+      { title: "Use it", prompt: "Use it\n\nCall it from checkout." },
+    ],
+  };
+  backend.NewChatInRun = vi
+    .fn()
+    .mockResolvedValueOnce({ id: "part-1" })
+    .mockResolvedValueOnce({ id: "part-2" });
+  backend.SendChat = vi.fn().mockResolvedValue(undefined);
+  backend.SetPipelineRun = vi.fn(async (_id: string, run: string) => {
+    view = { ...view, run };
+  });
+  render(
+    <PipelineStrip
+      chat={chat("plan-chat", "plan")}
+      active
+      onSelect={vi.fn()}
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(
+    await screen.findByText(
+      "2 parts are ready. Check them, then run them in parallel, each in its own copy.",
+    ),
+  ).toBeVisible();
+  expect(screen.getByText("Parts")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Build with/ })).toBeNull();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Run 2 parts in parallel…" }),
+  );
+  // The dialog is filled in from the plan, to edit before anything starts.
+  expect(screen.getByLabelText("Run name")).toHaveValue(
+    "Make checkout retries safe",
+  );
+  expect(screen.getByRole("textbox", { name: "Task 2" })).toHaveValue(
+    "Use it\n\nCall it from checkout.",
+  );
+  expect(screen.getByRole("combobox", { name: "Agent" })).toHaveValue("codex");
+  await userEvent.click(screen.getByRole("button", { name: "Start 2 tasks" }));
+  await waitFor(() =>
+    expect(backend.SetPipelineRun).toHaveBeenCalledWith(
+      "pl-1",
+      "Make checkout retries safe",
+    ),
+  );
+  expect(backend.NewChatInRun).toHaveBeenCalledWith(
+    "/work/shop",
+    "codex",
+    "Make checkout retries safe",
+  );
+  expect(
+    await screen.findByText(
+      "The parts run as “Make checkout retries safe”. Review and bring back each one from the Agents board.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: /in parallel/ })).toBeNull();
+});
+
+test("split notes and run names", () => {
+  expect(stepNote({ ...base, split: true, step: "planning" })).toBe(
+    "Claude Code is splitting the task into parts. It changes nothing.",
+  );
+  expect(runNameFor("  " + "x".repeat(80) + "\nmore")).toBe(
+    "x".repeat(59) + "…",
+  );
 });

@@ -345,7 +345,13 @@ export type PipelineLink = {
   plan?: string;
   build?: string;
   planChat?: string;
+  /** The planner splits the task into parallel parts. */
+  split?: boolean;
+  /** The parallel run a split task's parts were started as. */
+  run?: string;
 };
+/** One part of a split task, ready to give to an agent. */
+export type PlanPart = { title: string; prompt: string };
 /** A guided task as it stands, worked out from its conversations. */
 export type Pipeline = {
   id: string;
@@ -366,6 +372,10 @@ export type Pipeline = {
     | "reviewing"
     | "reviewed";
   findings?: number;
+  /** Split tasks: the parts read from the plan and the run they started as. */
+  split?: boolean;
+  parts?: PlanPart[];
+  run?: string;
 };
 /** A saved prompt an agent is sent at a set time while ais is open. */
 export type Schedule = {
@@ -814,6 +824,15 @@ export interface Backend {
   ): Promise<ChatState>;
   /** Where a guided task stands. Only reads. */
   PipelineView(id: string): Promise<Pipeline>;
+  /** Starts a split task: the planner divides it into parallel parts in Plan
+   * mode and changes nothing. */
+  StartSplitTask(
+    project: string,
+    task: string,
+    planner: ToolName,
+  ): Promise<ChatState>;
+  /** Records the parallel run a split task's parts were started as. */
+  SetPipelineRun(id: string, run: string): Promise<void>;
   /** Gives the plan to the other agent in a new conversation and starts it. */
   BuildPipeline(id: string, plan: string): Promise<ChatState>;
   /** The scheduled tasks, with their next run. */
@@ -982,6 +1001,9 @@ export const api: Backend = {
   StartPipeline: async (project, task, planner) =>
     backend().StartPipeline(project, task, planner),
   PipelineView: async (id) => backend().PipelineView(id),
+  StartSplitTask: async (project, task, planner) =>
+    backend().StartSplitTask(project, task, planner),
+  SetPipelineRun: async (id, run) => backend().SetPipelineRun(id, run),
   BuildPipeline: async (id, plan) => backend().BuildPipeline(id, plan),
   Schedules: async () => backend().Schedules(),
   SaveSchedule: async (task) => backend().SaveSchedule(task),
