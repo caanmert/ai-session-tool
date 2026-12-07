@@ -1066,6 +1066,25 @@ try {
     };
   });
   await page.goto(process.argv[2] || "http://127.0.0.1:5183");
+  // The app's own fonts are in use, not whatever this machine has installed.
+  const fonts = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const loaded = (family) =>
+      [...document.fonts].some(
+        (face) =>
+          face.family.replaceAll('"', "") === family &&
+          face.status === "loaded",
+      );
+    return {
+      body: getComputedStyle(document.body).fontFamily,
+      sans: loaded("Inter Variable"),
+      mono: loaded("JetBrains Mono Variable"),
+    };
+  });
+  if (!fonts.body.startsWith('"Inter Variable"') || !fonts.sans || !fonts.mono)
+    throw new Error(
+      `the bundled fonts are not in use: ${JSON.stringify(fonts)}`,
+    );
   if (mode === "system") {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.waitForFunction(
