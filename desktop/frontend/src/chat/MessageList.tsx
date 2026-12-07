@@ -320,20 +320,23 @@ const TextMessage = memo(function TextMessage({
       className={`chat-message ${message.role}`}
       data-message-id={message.id}
     >
-      {user ? (
-        <span className="avatar" aria-hidden="true">
-          You
-        </span>
-      ) : system ? (
+      {system && (
         <span className="avatar" aria-hidden="true">
           ais
         </span>
-      ) : (
-        <AgentMark tool={tool} small />
       )}
       <div className="chat-message-body">
         <div className="chat-message-author">
-          {user ? "You" : system ? "ais" : toolLabel(tool)}
+          {user ? (
+            <span className="sr-only">You</span>
+          ) : system ? (
+            "ais"
+          ) : (
+            <span className="message-agent">
+              <AgentMark tool={tool} dot />
+              {toolLabel(tool)}
+            </span>
+          )}
           {message.role === "assistant" && message.model && (
             <span className="message-model">{message.model}</span>
           )}

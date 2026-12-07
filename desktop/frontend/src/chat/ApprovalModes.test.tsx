@@ -158,22 +158,24 @@ test("presents a plan for approval as readable text", async () => {
 
 test("changes the permission mode from the message box", async () => {
   show();
-  const picker = await screen.findByRole("combobox", {
+  const picker = await screen.findByRole("radiogroup", {
     name: "Permission mode",
   });
-  expect(picker).toHaveValue("");
-  expect(
-    within(picker)
-      .getAllByRole("option")
-      .map((o) => o.textContent),
-  ).toEqual(["Plan", "Ask", "Auto-edit"]);
-  await userEvent.selectOptions(picker, "acceptEdits");
+  const modes = within(picker).getAllByRole("radio");
+  expect(modes.map((o) => o.textContent)).toEqual(["Plan", "Ask", "Auto-edit"]);
+  expect(within(picker).getByRole("radio", { name: "Ask" })).toBeChecked();
+  // One stop in the tab order; the arrow keys move between the modes.
+  expect(modes.map((o) => o.tabIndex)).toEqual([-1, 0, -1]);
+  modes[1].focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(modes[2]).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
   expect(backend.SetChatMode).toHaveBeenCalledWith("chat", "acceptEdits");
   // A refused change is reported next to the picker.
   backend.SetChatMode.mockRejectedValueOnce(
     new Error("finish the response first"),
   );
-  await userEvent.selectOptions(picker, "plan");
+  await userEvent.click(within(picker).getByRole("radio", { name: "Plan" }));
   expect(await screen.findByText("finish the response first")).toBeVisible();
 });
 
@@ -182,7 +184,7 @@ test("hides the mode picker when the agent lists no modes, and disables it while
   const view = show();
   await waitFor(() => expect(backend.ChatModes).toHaveBeenCalled());
   expect(
-    screen.queryByRole("combobox", { name: "Permission mode" }),
+    screen.queryByRole("radiogroup", { name: "Permission mode" }),
   ).not.toBeInTheDocument();
   view.unmount();
   backend.ChatModes.mockResolvedValue([
@@ -191,7 +193,9 @@ test("hides the mode picker when the agent lists no modes, and disables it while
   ]);
   chat.status = "running";
   show();
-  expect(
-    await screen.findByRole("combobox", { name: "Permission mode" }),
-  ).toBeDisabled();
+  const picker = await screen.findByRole("radiogroup", {
+    name: "Permission mode",
+  });
+  for (const mode of within(picker).getAllByRole("radio"))
+    expect(mode).toBeDisabled();
 });

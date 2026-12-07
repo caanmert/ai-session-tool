@@ -202,6 +202,9 @@ export default function ModelPicker({
       : effortName
         ? `${modelName} · ${effortName}`
         : modelName;
+  const busy = disabled || saving || loading;
+  const efforts = selected?.efforts || [];
+  const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
   return (
     <Popover
       className="model-pill"
@@ -212,6 +215,7 @@ export default function ModelPicker({
           : "Model and reasoning, from the next message"
       }
       panelLabel="Model and reasoning"
+      role="menu"
       button={
         <>
           <span>{summary}</span>
@@ -219,7 +223,123 @@ export default function ModelPicker({
         </>
       }
     >
-      {() => fields}
+      {() => (
+        <>
+          <div className="popover-title" role="presentation">
+            {prefix}Model
+          </div>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={!choice.model}
+            className="popover-item choice"
+            disabled={busy}
+            onClick={() =>
+              void save({ model: "", effort: "", configured: true })
+            }
+          >
+            <span className="choice-check" aria-hidden="true">
+              <Icon name="check" size={13} />
+            </span>
+            <span>
+              <strong>Agent default</strong>
+              {catalog?.defaultModel && <small>{catalog.defaultModel}</small>}
+            </span>
+          </button>
+          {unavailable && (
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked
+              className="popover-item choice"
+              disabled
+            >
+              <span className="choice-check" aria-hidden="true">
+                <Icon name="check" size={13} />
+              </span>
+              <span>
+                <strong>{choice.model}</strong>
+                <small>
+                  {loading ? "Loading" : "Not in the current list of models"}
+                </small>
+              </span>
+            </button>
+          )}
+          {options
+            .filter((option) => option.id)
+            .map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={choice.model === option.id}
+                className="popover-item choice"
+                disabled={busy}
+                onClick={() =>
+                  void save({
+                    model: option.id,
+                    effort: "",
+                    configured: true,
+                  })
+                }
+              >
+                <span className="choice-check" aria-hidden="true">
+                  <Icon name="check" size={13} />
+                </span>
+                <span>
+                  <strong>{option.name || option.id}</strong>
+                  {option.description && <small>{option.description}</small>}
+                </span>
+              </button>
+            ))}
+          <div className="popover-title" role="presentation">
+            Reasoning
+          </div>
+          {["", ...efforts].map((effort) => (
+            <button
+              key={effort || "default"}
+              type="button"
+              role="menuitemradio"
+              aria-checked={choice.effort === effort}
+              className="popover-item choice"
+              disabled={busy || unavailable || !efforts.length}
+              onClick={() => void save({ ...choice, effort, configured: true })}
+            >
+              <span className="choice-check" aria-hidden="true">
+                <Icon name="check" size={13} />
+              </span>
+              <span>
+                <strong>{effort ? capital(effort) : "Agent default"}</strong>
+              </span>
+            </button>
+          ))}
+          <div className="popover-footer">
+            <button
+              type="button"
+              role="menuitem"
+              className="text-button"
+              disabled={loading || saving || disabled}
+              onClick={() => setRevision((n) => n + 1)}
+            >
+              {loading ? "Loading models…" : "Refresh the list"}
+            </button>
+            {(saving || reviewer || disabled) && (
+              <span role="status">
+                {saving
+                  ? "Saving…"
+                  : disabled
+                    ? "Changes after this response"
+                    : "Saved separately for reviews"}
+              </span>
+            )}
+          </div>
+          {error && (
+            <p className="model-settings-error" role="alert">
+              {error} {!catalog && "Agent default remains available."}
+            </p>
+          )}
+        </>
+      )}
     </Popover>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api, errorText, type ModeOption } from "../api";
 
 /**
@@ -48,21 +48,43 @@ export default function ModePicker({
       setSaving(false);
     }
   }
+  // A segmented switch: the agent's few modes side by side. The arrow keys
+  // move between them; Enter or Space picks one.
+  function move(e: KeyboardEvent<HTMLButtonElement>) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const buttons = [
+      ...(e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+        "button",
+      ) || []),
+    ];
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const step = e.key === "ArrowRight" ? 1 : -1;
+    buttons[(at + step + buttons.length) % buttons.length]?.focus();
+  }
   return (
     <span className="mode-picker">
-      <select
+      <span
+        className="segmented"
+        role="radiogroup"
         aria-label="Permission mode"
-        title={current?.detail}
-        value={mode}
-        disabled={disabled || saving}
-        onChange={(e) => void choose(e.target.value)}
       >
         {modes.map((option) => (
-          <option key={option.id} value={option.id} title={option.detail}>
+          <button
+            key={option.id}
+            type="button"
+            role="radio"
+            aria-checked={option.id === mode}
+            tabIndex={option.id === (current?.id ?? modes[0].id) ? 0 : -1}
+            title={option.detail}
+            disabled={disabled || saving}
+            onKeyDown={move}
+            onClick={() => option.id !== mode && void choose(option.id)}
+          >
             {option.label}
-          </option>
+          </button>
         ))}
-      </select>
+      </span>
       {error && (
         <span className="mode-error" role="alert">
           {error}
