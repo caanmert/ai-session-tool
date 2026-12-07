@@ -82,7 +82,21 @@
   background: var(--danger-soft);
   color: var(--danger-text);
 }
-.chip.status.running::before,
+/* Running: outlined, with a small arc that turns; no looping colour. */
+.chip.status.running {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+}
+.chip-spinner {
+  display: inline-flex;
+  color: var(--muted);
+  animation: motion-spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip-spinner {
+    display: none;
+  }
+}
 .chip.status.stopping::before {
   content: "";
   width: 6px;

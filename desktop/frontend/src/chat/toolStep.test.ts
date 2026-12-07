@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 import type { ChatMessage } from "../api";
-import { describeToolStep, shortPath, splitToolText } from "./toolStep";
+import {
+  describeToolStep,
+  shortPath,
+  splitToolText,
+  stepResult,
+  type DiffLine,
+} from "./toolStep";
 
 const step = (name: string, input: unknown, result = ""): ChatMessage => ({
   id: "t",
@@ -204,4 +210,35 @@ test("names the server and tool of an MCP step", () => {
     describeToolStep(step("mcpToolCall", { server: "linear", tool: "x" }))
       .output,
   ).toBe("");
+});
+
+test("a finished step says what it came to", () => {
+  const view = (verb: string, output: string, diff?: DiffLine[]) =>
+    ({
+      icon: "file",
+      verb,
+      target: "x",
+      diffOmitted: 0,
+      output,
+      diff,
+    }) as const;
+  expect(stepResult(view("Read", "a\nb\n\nc\n"))).toBe("3 lines");
+  expect(stepResult(view("Read", ""))).toBe("");
+  expect(stepResult(view("Search", "src/a.ts:1\nsrc/b.ts:4"))).toBe(
+    "2 matches",
+  );
+  expect(stepResult(view("Search", "src/a.ts:1"))).toBe("1 match");
+  expect(stepResult(view("Search", ""))).toBe("No matches");
+  expect(
+    stepResult(
+      view("Run", " Test Files  2 passed (2)\n      Tests  10 passed (10)"),
+    ),
+  ).toBe("10 passed");
+  expect(stepResult(view("Run", "3 failed, 9 passed"))).toBe(
+    "3 failed, 9 passed",
+  );
+  expect(stepResult(view("Run", "built in 2s\nok"))).toBe("2 lines of output");
+  expect(stepResult(view("Run", ""))).toBe("No output");
+  // An edit's row already shows its added and removed lines.
+  expect(stepResult(view("Edit", "", [{ kind: "add", text: "x" }]))).toBe("");
 });

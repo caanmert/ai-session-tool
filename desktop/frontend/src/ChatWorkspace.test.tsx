@@ -1364,7 +1364,10 @@ describe("graphical conversations", () => {
       .mockRejectedValue(new Error("working tree changed since preview"));
     show();
     await userEvent.click(
-      screen.getByRole("button", { name: "Review with Claude Code" }),
+      screen.getByRole("button", { name: "Second opinion" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: /Review with Claude Code/ }),
     );
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("+after")).toBeVisible();

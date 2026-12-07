@@ -157,3 +157,47 @@ export function describeToolStep(
     return view("code", name, text(input?.description));
   return view("terminal", "Run", name);
 }
+
+const count = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/**
+ * What a finished step came to, in a few words: "84 lines", "3 matches",
+ * "12 passed". Empty when the step's own row already says it (an edit shows
+ * its added and removed lines) or there is nothing short to say.
+ */
+export function stepResult(step: ToolStepView): string {
+  const output = step.output.replace(/\n+$/, "");
+  const lines = output ? output.split("\n").filter((line) => line.trim()) : [];
+  switch (step.verb) {
+    case "Read":
+      return lines.length ? count(lines.length, "line", "lines") : "";
+    case "Search":
+      return count(lines.length, "match", "matches").replace(
+        /^0 matches$/,
+        "No matches",
+      );
+    case "Run": {
+      // Test runners end with a count of what passed and failed; the last
+      // count of each kind is the total (vitest counts files first).
+      const tally = [
+        ...output.matchAll(/\b(\d+) (passed|failed)\b/g),
+      ].reverse();
+      if (tally.length) {
+        const failed = tally.find((match) => match[2] === "failed");
+        const passed = tally.find((match) => match[2] === "passed");
+        return [
+          failed && `${failed[1]} failed`,
+          passed && `${passed[1]} passed`,
+        ]
+          .filter(Boolean)
+          .join(", ");
+      }
+      return lines.length
+        ? count(lines.length, "line of output", "lines of output")
+        : "No output";
+    }
+    default:
+      return "";
+  }
+}

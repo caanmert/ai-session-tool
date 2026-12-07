@@ -216,7 +216,10 @@ test("a conversation that is part of a comparison opens the compare view", async
       onState={vi.fn()}
     />,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Compare" }));
+  await userEvent.click(screen.getByRole("button", { name: "Second opinion" }));
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: /Compare both side by side/ }),
+  );
   const dialog = await screen.findByRole("dialog", { name: "Compare" });
   expect(backend.ComparisonOverview).toHaveBeenCalledWith("cmp-1");
   await userEvent.click(

@@ -1681,7 +1681,7 @@ try {
   });
   const copyPanel = page.getByRole("region", { name: "Separate copy" });
   await copyPanel.waitFor();
-  await page.getByText("Copy · ais/7f3c9e21").waitFor();
+  await page.getByText("checkout / ais/7f3c9e21 · copy").waitFor();
   await checkContrast();
   await page.screenshot({ path: `${screenshots}/desktop-copy${suffix}.png` });
   await copyPanel.getByRole("button", { name: "Bring changes back…" }).click();
@@ -1784,7 +1784,10 @@ try {
   await page.keyboard.press("Escape");
   await pullRequest.waitFor({ state: "detached" });
   // Compare view: both sides and one file's two diffs.
-  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await page.getByRole("button", { name: "Second opinion" }).click();
+  await page
+    .getByRole("menuitem", { name: /Compare both side by side/ })
+    .click();
   const compare = page.getByRole("dialog", { name: "Compare" });
   await compare.getByRole("region", { name: "Codex version" }).waitFor();
   await compare.getByRole("button", { name: "src/checkout.ts" }).click();
@@ -1902,7 +1905,7 @@ try {
     .click();
   await page.getByRole("button", { name: "Allow once" }).click();
   await page
-    .getByRole("button", { name: "Review with Claude Code" })
+    .getByRole("button", { name: "Second opinion" })
     .waitFor({ state: "visible" });
   await page.evaluate(() => {
     window.__aisDemo.source.error =
@@ -1917,7 +1920,16 @@ try {
   });
   await page.getByRole("alert").waitFor({ state: "hidden" });
   await resize(1360, 900);
-  await page.getByRole("button", { name: "Review with Claude Code" }).click();
+  await page.getByRole("button", { name: "Second opinion" }).click();
+  const secondOpinion = page.getByRole("menu", { name: "Second opinion" });
+  await secondOpinion.waitFor();
+  await checkContrast();
+  await page.screenshot({
+    path: `${screenshots}/desktop-second-opinion${suffix}.png`,
+  });
+  await secondOpinion
+    .getByRole("menuitem", { name: /Review with Claude Code/ })
+    .click();
   await page.getByRole("dialog").waitFor();
   await page.waitForFunction(
     () =>
