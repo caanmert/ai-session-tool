@@ -1719,7 +1719,7 @@ try {
     .getByRole("region", { name: "Codex conversation" })
     .getByRole("button", { name: /^Model:/ })
     .click();
-  const modelPanel = page.getByRole("dialog", { name: "Model and reasoning" });
+  const modelPanel = page.getByRole("menu", { name: "Model and reasoning" });
   await modelPanel.waitFor();
   await checkContrast();
   await page.screenshot({

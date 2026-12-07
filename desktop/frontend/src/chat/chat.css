@@ -134,6 +134,40 @@
   flex: 1;
   min-width: 0;
 }
+/* Your messages: a bubble on the right, time and actions under it. */
+.chat-message.user {
+  justify-content: flex-end;
+}
+.chat-message.user .chat-message-body {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: min(78%, 42em);
+}
+.chat-message.user .chat-message-author {
+  order: 2;
+  margin-top: 4px;
+}
+.chat-message.user .markdown {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px 14px 4px 14px;
+  background: var(--surface);
+}
+.chat-message.user .message-images,
+.chat-message.user .message-sent {
+  align-self: stretch;
+}
+/* The agent's name and mark head its reply, on the same left edge as its
+   steps. */
+.message-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 500;
+}
 .chat-message-author {
   display: flex;
   align-items: baseline;
@@ -228,7 +262,7 @@
 
 /* Tool steps: consecutive calls share one bordered block. */
 .tool-group {
-  margin: 0 0 20px 32px;
+  margin: 0 0 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -374,7 +408,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 0 12px 32px;
+  padding: 4px 0 12px;
   font-size: var(--text-sm);
   color: var(--muted);
 }
@@ -854,7 +888,7 @@
 }
 /* A finished turn's progress notes and steps, folded to one line. */
 .progress-fold {
-  margin: 0 0 20px 32px;
+  margin: 0 0 20px;
 }
 .progress-summary {
   display: flex;
@@ -892,7 +926,7 @@
 }
 /* Opened, the notes sit in their usual place, indented back out. */
 .progress-items {
-  margin: 16px 0 0 -32px;
+  margin: 16px 0 0;
 }
 /* How long a finished turn took, under its last step or reply. */
 .turn-stats {
@@ -900,7 +934,7 @@
   align-items: center;
   gap: 6px;
   width: fit-content;
-  margin: -12px 0 20px 32px;
+  margin: -12px 0 20px;
   font-size: var(--text-xs);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -1163,6 +1197,78 @@
   font-size: var(--text-md);
   font-weight: 500;
 }
+/* A choice in a menu: a check marks the current one. */
+.popover-item.choice {
+  grid-template-columns: 16px 1fr;
+  align-items: start;
+  white-space: normal;
+}
+.popover-item.choice > span:last-child {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.popover-item.choice strong {
+  font-weight: 500;
+}
+.choice-check {
+  display: inline-flex;
+  margin-top: 1px;
+  color: var(--text);
+  visibility: hidden;
+}
+.popover-item[aria-checked="true"] .choice-check {
+  visibility: visible;
+}
+.popover-item .choice-check svg {
+  color: var(--text);
+}
+.popover-panel[role="menu"] .popover-title:not(:first-child) {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.popover-panel {
+  max-height: min(420px, calc(100vh - 120px));
+  overflow-y: auto;
+}
+.popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 8px 8px 2px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+/* The permission modes, side by side. */
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--surface-hover);
+}
+.segmented button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.segmented button:hover:not(:disabled) {
+  color: var(--text);
+}
+.segmented button[aria-checked="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px var(--shadow-color);
+}
 .popover-item:disabled {
   opacity: 0.55;
 }
@@ -1323,6 +1429,22 @@
 }
 .chat-workspace.pane .chat-composer .model-settings select {
   max-width: 150px;
+}
+/* A narrow message box keeps its toolbar to one row: the mode switch
+   tightens and the model's name is cut short. */
+.chat-composer {
+  container-type: inline-size;
+}
+@container (max-width: 620px) {
+  .segmented button {
+    padding: 0 7px;
+  }
+  .model-pill .pill-button > span {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 /* A saved prompt in the "/" list reads as words, not a command. */

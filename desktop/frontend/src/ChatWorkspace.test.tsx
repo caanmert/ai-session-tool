@@ -487,11 +487,28 @@ describe("graphical conversations", () => {
     expect(add).toHaveFocus();
     // The pill opens the model and reasoning choices.
     await userEvent.click(pill);
-    const panel = screen.getByRole("dialog", { name: "Model and reasoning" });
-    expect(within(panel).getByLabelText("Model")).toHaveValue("model-a");
-    expect(within(panel).getByLabelText("Reasoning effort")).toHaveValue(
-      "high",
-    );
+    const panel = screen.getByRole("menu", { name: "Model and reasoning" });
+    // The current choice is checked and has focus.
+    expect(
+      within(panel).getByRole("menuitemradio", { name: "Model A" }),
+    ).toBeChecked();
+    expect(
+      within(panel).getByRole("menuitemradio", { name: "Model A" }),
+    ).toHaveFocus();
+    expect(
+      within(panel).getByRole("menuitemradio", { name: "High" }),
+    ).toBeChecked();
+    expect(
+      within(panel)
+        .getAllByRole("menuitemradio")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Agent defaultmodel-a",
+      "Model A",
+      "Agent default",
+      "Low",
+      "High",
+    ]);
     await userEvent.keyboard("{Escape}");
     expect(pill).toHaveFocus();
     expect(pill).toHaveAttribute("aria-expanded", "false");
@@ -1477,10 +1494,9 @@ it("does not send a message until model preferences finish saving", async () => 
   );
   // The model choices are in the model pill's panel.
   await userEvent.click(await screen.findByRole("button", { name: /^Model:/ }));
-  await screen.findByRole("option", { name: "Model A" });
-  fireEvent.change(screen.getByLabelText("Model"), {
-    target: { value: "model-a" },
-  });
+  await userEvent.click(
+    await screen.findByRole("menuitemradio", { name: "Model A" }),
+  );
   expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   fireEvent.keyDown(screen.getByLabelText("Message agent"), { key: "Enter" });
   expect(backend.SendChat).not.toHaveBeenCalled();
