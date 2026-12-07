@@ -55,8 +55,11 @@ export function runMessage(run: ProjectRunState) {
 export default function RunPanel({
   chatId,
   onDraft,
+  initiallyOpen = true,
 }: {
   chatId: string;
+  /** Whether the section starts open, until you open or close it. */
+  initiallyOpen?: boolean;
   /** Puts text in the message box, after anything already there. */
   onDraft?: (text: string) => void;
 }) {
@@ -125,10 +128,18 @@ export default function RunPanel({
     }
   }
   const outcome = run && runOutcome(run);
-  const [open, toggle] = useFold("run", true);
+  const [open, toggle] = useFold("run", initiallyOpen);
   return (
     <section className="run-panel" aria-label="Run a command">
-      <FoldHeading title="Run" open={open} onToggle={toggle} />
+      <FoldHeading title="Run" open={open} onToggle={toggle}>
+        {!open && outcome && (
+          <span
+            className={`fold-note ${run?.running ? "running" : run && !run.stopped && run.exitCode !== 0 ? "failed" : ""}`}
+          >
+            {outcome}
+          </span>
+        )}
+      </FoldHeading>
       {open && (
         <>
           {commands.length > 0 && (

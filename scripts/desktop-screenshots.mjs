@@ -1555,7 +1555,12 @@ try {
   await page.keyboard.press("Escape");
   await restoreDialog.waitFor({ state: "detached" });
   // The run panel shows the project's commands and the latest run.
+  // It starts folded, saying how the latest run ended.
   const runPanel = page.getByRole("region", { name: "Run a command" });
+  const runToggle = runPanel.getByRole("button", { name: "Run section" });
+  await runPanel.getByText("Finished", { exact: true }).waitFor();
+  if ((await runToggle.getAttribute("aria-expanded")) !== "true")
+    await runToggle.click();
   await runPanel.getByText("Tests  10 passed").waitFor();
   await runPanel.scrollIntoViewIfNeeded();
   await checkContrast();

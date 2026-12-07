@@ -1267,7 +1267,12 @@
 .segmented button[aria-checked="true"] {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 2px var(--shadow-color);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 1px 2px var(--shadow-color);
+}
+:root[data-theme="dark"] .segmented button[aria-checked="true"] {
+  background: var(--border-strong);
 }
 .popover-item:disabled {
   opacity: 0.55;
