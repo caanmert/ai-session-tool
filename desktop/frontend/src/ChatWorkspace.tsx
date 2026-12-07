@@ -624,7 +624,10 @@ export default function ChatWorkspace({
         <header className="chat-header">
           <div className="chat-heading">
             <p className="chat-breadcrumb" title={state.project}>
-              {state.project.split("/").filter(Boolean).at(-1) || state.project}
+              {state.copy?.project.split("/").filter(Boolean).at(-1) ||
+                state.project.split("/").filter(Boolean).at(-1) ||
+                state.project}
+              {state.copy && <> / {state.copy.branch} · copy</>}
             </p>
             <h2>{state.title || "New conversation"}</h2>
             <div className="chat-chips">
@@ -635,6 +638,11 @@ export default function ChatWorkspace({
               <span className={`chip status ${state.status}`}>
                 {(state.status === "waiting" || state.status === "error") && (
                   <Icon name="alert" size={12} />
+                )}
+                {state.status === "running" && (
+                  <span className="chip-spinner">
+                    <Icon name="spinner" size={12} />
+                  </span>
                 )}
                 {conversationStatus(state)}
                 {state.status === "running" && <Elapsed />}
@@ -657,7 +665,7 @@ export default function ChatWorkspace({
                   title={`Works in its own copy of ${state.copy.project}, on branch ${state.copy.branch}. Your project changes only when you bring the changes back.`}
                 >
                   <Icon name="branch" size={12} />
-                  Copy · {state.copy.branch}
+                  Own copy
                 </span>
               )}
               {state.handedFrom && (
@@ -710,44 +718,81 @@ export default function ChatWorkspace({
               </button>
             )}
             {!state.review && (
+              <Popover
+                label="Second opinion"
+                title="Ask the other agent to review, or compare both versions"
+                buttonClassName="button secondary menu-button"
+                panelLabel="Second opinion"
+                role="menu"
+                placement="below"
+                disabled={working}
+                button={
+                  <>
+                    Second opinion
+                    <Icon name="chevron" size={12} />
+                  </>
+                }
+              >
+                {(close) => (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="popover-item stacked"
+                      disabled={busy || !reviewerAvailable}
+                      onClick={() => {
+                        close();
+                        void perform(async () =>
+                          setDraft(await api.PrepareReview(state.id)),
+                        );
+                      }}
+                    >
+                      <AgentMark tool={other} dot />
+                      <span>
+                        <strong>Review with {toolLabel(other)}</strong>
+                        <small>
+                          {!reviewerAvailable
+                            ? `Install ${toolLabel(other)} to ask for a review`
+                            : busy
+                              ? "After this response ends"
+                              : "Read-only, on a snapshot of these changes"}
+                        </small>
+                      </span>
+                    </button>
+                    {state.comparison && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="popover-item stacked"
+                        onClick={() => {
+                          close();
+                          setComparing(true);
+                        }}
+                      >
+                        <Icon name="columns" size={15} />
+                        <span>
+                          <strong>Compare both side by side</strong>
+                          <small>Both agents&apos; versions of this task</small>
+                        </span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </Popover>
+            )}
+            {!state.review && (
               <button
                 ref={detailsToggle}
-                className="button secondary"
+                className="icon-button panel-toggle"
+                aria-label="Changes"
                 aria-pressed={showDetails}
                 title={`${showDetails ? "Hide" : "Show"} changed files and session details (⌘\\)`}
                 onClick={toggleDetails}
               >
-                Changes
+                <Icon name="panel" size={16} />
                 {!!changes.summary?.files.length && (
                   <b className="count">{changes.summary.files.length}</b>
                 )}
-              </button>
-            )}
-            {state.comparison && (
-              <button
-                className="button secondary"
-                title="See both agents' versions side by side"
-                onClick={() => setComparing(true)}
-              >
-                Compare
-              </button>
-            )}
-            {!state.review && (
-              <button
-                className="button secondary"
-                disabled={busy || working || !reviewerAvailable}
-                title={
-                  reviewerAvailable
-                    ? "Preview the current working-tree diff before sending it"
-                    : "Install the other agent to request a second review"
-                }
-                onClick={() =>
-                  void perform(async () =>
-                    setDraft(await api.PrepareReview(state.id)),
-                  )
-                }
-              >
-                Review with {toolLabel(other)}
               </button>
             )}
           </div>

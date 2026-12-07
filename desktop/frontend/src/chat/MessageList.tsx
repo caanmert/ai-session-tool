@@ -11,7 +11,7 @@ import { SafeMarkdown } from "../ui/SafeMarkdown";
 import AgentMark from "../AgentMark";
 import Icon from "../Icon";
 import Foldable, { useReveal } from "../ui/Foldable";
-import { describeToolStep, type ToolStepView } from "./toolStep";
+import { describeToolStep, stepResult, type ToolStepView } from "./toolStep";
 import { turnSummary } from "./turnStats";
 import SentDetails from "./SentDetails";
 import { toolLabel, type ChatMessage, type Checkpoint } from "../api";
@@ -47,6 +47,8 @@ const ToolStep = memo(function ToolStep({
   const failed = stepFailed(message);
   const running =
     message.status === "running" || message.status === "inProgress";
+  const done = message.status === "completed" || message.status === "finished";
+  const result = done ? stepResult(step) : "";
   const added = step.diff?.filter((line) => line.kind === "add").length || 0;
   const removed = step.diff?.filter((line) => line.kind === "del").length || 0;
   // Your own choice wins; until you make one, only the latest edit is open.
@@ -72,11 +74,30 @@ const ToolStep = memo(function ToolStep({
           </span>
         )}
         <small
-          className={failed ? "failed" : running ? "running" : ""}
+          className={`step-state ${failed ? "failed" : running ? "running" : done ? "done" : ""}`}
           data-status={message.status || ""}
         >
           {failed && <Icon name="close" size={12} />}
-          {stepStatus(message.status)}
+          {running && (
+            <span className="step-spinner">
+              <Icon name="spinner" size={12} />
+            </span>
+          )}
+          {done ? (
+            result ? (
+              <>
+                <span className="sr-only">Done: </span>
+                {result}
+              </>
+            ) : (
+              <>
+                <Icon name="check" size={13} />
+                <span className="sr-only">Done</span>
+              </>
+            )
+          ) : (
+            stepStatus(message.status)
+          )}
         </small>
       </summary>
       {step.diff && step.diff.length > 0 && (

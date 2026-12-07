@@ -335,12 +335,22 @@
 .tool-step summary small.failed {
   color: var(--danger-text);
 }
-.tool-step summary small.running::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
+.tool-step summary small.done {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  animation: motion-fade var(--motion-fast) ease;
+}
+.tool-step summary small.done svg {
+  color: var(--success);
+}
+.step-spinner {
+  display: inline-flex;
+  animation: motion-spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-spinner {
+    display: none;
+  }
 }
 .tool-step pre,
 .approval-card pre {
@@ -1126,6 +1136,68 @@
 }
 .popover-panel:focus {
   outline: none;
+}
+/* Below its button, as in a header: aligned to its right edge. */
+.popover-panel.below {
+  top: calc(100% + 6px);
+  right: 0;
+  bottom: auto;
+  left: auto;
+}
+/* A menu item with a one-line consequence under its name. */
+.popover-item.stacked {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  padding: 8px 10px 8px 8px;
+  white-space: normal;
+}
+.popover-item.stacked > :first-child {
+  margin-top: 3px;
+}
+.popover-item.stacked > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.popover-item.stacked strong {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.popover-item:disabled {
+  opacity: 0.55;
+}
+.popover-item:disabled:hover {
+  background: none;
+}
+.menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.menu-button svg {
+  color: var(--muted);
+  transform: rotate(90deg);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.menu-button[aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+.panel-toggle {
+  gap: 4px;
+  width: auto;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+.panel-toggle[aria-pressed="true"] {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.panel-toggle .count {
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 .popover-title {
   padding: 2px 6px 6px;

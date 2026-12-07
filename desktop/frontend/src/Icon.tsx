@@ -156,6 +156,13 @@ const paths = {
       <path d="M9 4v16" />
     </>
   ),
+  panel: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <path d="M15 4v16" />
+    </>
+  ),
+  spinner: <path d="M20 12a8 8 0 1 1-2.6-5.9" />,
   filter: <path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z" />,
   image: (
     <>

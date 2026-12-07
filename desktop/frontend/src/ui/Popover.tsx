@@ -12,6 +12,7 @@ export default function Popover({
   buttonClassName = "pill-button",
   panelLabel,
   role = "dialog",
+  placement = "above",
   disabled = false,
   button,
   children,
@@ -23,6 +24,8 @@ export default function Popover({
   buttonClassName?: string;
   panelLabel: string;
   role?: "dialog" | "menu";
+  /** Above the button (the message box) or below it (a header). */
+  placement?: "above" | "below";
   disabled?: boolean;
   button: ReactNode;
   children: (close: () => void) => ReactNode;
@@ -69,7 +72,7 @@ export default function Popover({
       {open && (
         <div
           ref={panel}
-          className="popover-panel"
+          className={`popover-panel ${placement}`}
           role={role}
           aria-label={panelLabel}
           tabIndex={-1}

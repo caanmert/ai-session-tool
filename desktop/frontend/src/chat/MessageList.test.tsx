@@ -35,7 +35,7 @@ test("consecutive tool calls share one block and state their status in words", (
   const groups = screen.getAllByRole("group", { name: "Tool activity" });
   expect(groups).toHaveLength(2);
   expect(within(groups[0]).getByText("Read")).toBeVisible();
-  expect(within(groups[0]).getByText("Done")).toBeVisible();
+  expect(within(groups[0]).getByText(/^Done/)).toBeVisible();
   // A command line is shown after the verb; a failure is named, not only colored.
   expect(within(groups[0]).getByText("Run")).toBeVisible();
   expect(within(groups[0]).getByText("npm test auth")).toBeVisible();
