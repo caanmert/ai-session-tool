@@ -543,7 +543,7 @@ describe("desktop workflows", () => {
       screen.getByRole("button", { name: "Continue in app" }),
     );
     expect(
-      screen.getAllByRole("button", { name: /Claude · Ready/ }),
+      screen.getAllByRole("button", { name: /Claude\s+Ready/ }),
     ).toHaveLength(1);
     expect(
       screen.getByRole("region", { name: "Chat conversation" }),
