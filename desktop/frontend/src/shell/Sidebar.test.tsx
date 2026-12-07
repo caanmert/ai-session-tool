@@ -81,17 +81,23 @@ test("sections fold, say what they hold, and keep the open conversation in view"
   // The agent rows are folded away.
   expect(screen.queryByTitle("/bin/codex")).toBeNull();
 
-  const api = screen.getByRole("button", { name: "api" });
-  await userEvent.click(api);
-  const folded = screen.getByRole("button", {
-    name: "api, folded, 2, 1 need you",
-  });
-  expect(within(folded).getByText("2")).toBeVisible();
-  // The open conversation stays visible; the other one is folded away.
+  // What needs you comes first, in its own group, naming its project.
+  const needs = screen.getByRole("region", { name: "Needs you" });
+  expect(
+    within(needs).getByRole("button", { name: /^Review checkout/ }),
+  ).toHaveTextContent("Needs your input · api");
+  const api = screen.getByRole("region", { name: "api" });
+  expect(within(api).queryByText("Review checkout")).toBeNull();
+
+  await userEvent.click(screen.getByRole("button", { name: "Needs you" }));
+  const folded = screen.getByRole("button", { name: "Needs you, folded, 1" });
+  expect(within(folded).getByText("1")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Review checkout/ })).toBeNull();
+  // Folding a group keeps the open conversation in view.
+  await userEvent.click(screen.getByRole("button", { name: "api" }));
   expect(
     screen.getByRole("button", { name: /^Fix webhook retries/ }),
   ).toBeVisible();
-  expect(screen.queryByRole("button", { name: /^Review checkout/ })).toBeNull();
   // Arrow keys move only through what is shown.
   screen.getByRole("button", { name: /^Fix webhook retries/ }).focus();
   await userEvent.keyboard("{ArrowDown}");

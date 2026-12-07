@@ -13,12 +13,15 @@ const projectName = (path: string) =>
   path.split("/").filter(Boolean).at(-1) || path;
 /** The key a folded project group is remembered under. */
 export const projectSection = (path: string) => `project:${path}`;
+/** The key the folded "Needs you" group is remembered under. */
+export const NEEDS_SECTION = "needs-you";
 const needsYou = (chat: ChatState) =>
   chat.status === "waiting" || chat.status === "error";
 
 /**
- * Open conversations in the sidebar, grouped by project. A folded group
- * still shows the conversation that is open, so you can see where you are.
+ * Open conversations in the sidebar: the ones that need you first, then the
+ * rest grouped by project. A folded group still shows the conversation that
+ * is open, so you can see where you are.
  */
 export default function OpenSessions({
   chats,
@@ -48,15 +51,41 @@ export default function OpenSessions({
   compact?: boolean;
 }) {
   const { groups } = sidebarOrder(chats);
-  const shown = [...groups].map(([project, items]) => {
-    const isFolded = !compact && folded.includes(projectSection(project));
+  const waiting = compact ? [] : chats.filter(needsYou);
+  const fold = (key: string, items: ChatState[]) => {
+    const isFolded = !compact && folded.includes(key);
     return {
-      project,
-      items,
       isFolded,
       rows: isFolded ? items.filter((chat) => chat.id === active) : items,
     };
-  });
+  };
+  const shown = [
+    ...(waiting.length
+      ? [
+          {
+            key: NEEDS_SECTION,
+            label: "Needs you",
+            title: "Conversations waiting for you",
+            needsGroup: true,
+            items: waiting,
+            ...fold(NEEDS_SECTION, waiting),
+          },
+        ]
+      : []),
+    ...[...groups]
+      .map(([project, all]) => {
+        const items = all.filter((chat) => !waiting.includes(chat));
+        return {
+          key: projectSection(project),
+          label: projectName(project),
+          title: project,
+          needsGroup: false,
+          items,
+          ...fold(projectSection(project), items),
+        };
+      })
+      .filter((group) => group.items.length),
+  ];
   const visible = shown.flatMap((group) => group.rows);
   return (
     <nav
@@ -84,18 +113,22 @@ export default function OpenSessions({
         rows[index]?.focus();
       }}
     >
-      {shown.map(({ project, items, isFolded, rows }) => (
-        <section key={project} aria-label={projectName(project)}>
+      {shown.map(({ key, label, title, needsGroup, items, isFolded, rows }) => (
+        <section
+          key={key}
+          aria-label={label}
+          className={needsGroup ? "needs-group" : undefined}
+        >
           {compact ? (
             <hr className="rail-divider" />
           ) : (
             <SectionToggle
-              label={projectName(project)}
-              title={project}
+              label={label}
+              title={title}
               folded={isFolded}
               count={items.length}
-              needs={items.filter(needsYou).length}
-              onToggle={() => onFold?.(projectSection(project))}
+              attention={needsGroup}
+              onToggle={() => onFold?.(key)}
             />
           )}
           {rows.map((chat) => {
@@ -132,18 +165,28 @@ export default function OpenSessions({
                   onClick={() => onSelect(chat.id)}
                   title={`${title}\n${chat.project}`}
                 >
-                  <strong>{title}</strong>
-                  <small>
+                  <span className="session-title">
                     <AgentMark tool={chat.tool} dot />
-                    <span>
+                    <strong>{title}</strong>
+                  </span>
+                  <small>
+                    <span className="visually-hidden">
+                      {" "}
                       {shortName(chat.tool)}
-                      {chat.review ? " · Review" : ""} ·
+                      {chat.review ? " review" : ""}{" "}
                     </span>
-                    <span className="visually-hidden"> </span>
                     <span className={`session-state ${chat.status}`}>
                       {attention && <Icon name="alert" size={12} />}
                       {conversationStatus(chat)}
                     </span>
+                    {chat.review && (
+                      <span aria-hidden="true">{" · Review"}</span>
+                    )}
+                    {needsGroup && (
+                      <span className="session-project">
+                        {` · ${projectName(chat.project)}`}
+                      </span>
+                    )}
                   </small>
                 </button>
                 {onBeside &&

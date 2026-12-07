@@ -7,6 +7,7 @@ export default function SectionToggle({
   folded,
   count,
   needs = 0,
+  attention = false,
   onToggle,
 }: {
   label: string;
@@ -16,13 +17,17 @@ export default function SectionToggle({
   count: number;
   /** Shown while folded: how many of them need you. */
   needs?: number;
+  /** The section is about things waiting for you: drawn in amber. */
+  attention?: boolean;
   onToggle: () => void;
 }) {
   const hidden = folded
     ? `, folded, ${count}${needs ? `, ${needs} need you` : ""}`
     : "";
   return (
-    <h2 className="section-label section-head">
+    <h2
+      className={`section-label section-head ${attention ? "attention" : ""}`}
+    >
       <button
         className="section-toggle"
         aria-expanded={!folded}
@@ -32,7 +37,9 @@ export default function SectionToggle({
       >
         <Icon name="chevron" size={11} />
         <span>{label}</span>
-        {folded && <span className="section-count">{count}</span>}
+        <span className="section-count" aria-hidden={!folded}>
+          {count}
+        </span>
         {folded && needs > 0 && (
           <span className="section-needs">
             <Icon name="alert" size={11} />

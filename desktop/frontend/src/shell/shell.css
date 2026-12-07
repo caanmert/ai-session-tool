@@ -269,31 +269,34 @@ kbd {
 .session-item > button:first-child {
   display: block;
   width: 100%;
-  padding: 7px 28px 7px 10px;
+  padding: 6px 28px 6px 10px;
   border: 0;
   border-radius: inherit;
   background: transparent;
   color: var(--text);
   text-align: left;
 }
-.session-item strong {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: var(--text-base);
-  font-weight: 500;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+/* A row: the agent's dot and the title on one line, its state under it. */
+.session-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
-.session-item.active strong {
-  font-weight: 600;
+.session-item strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.4;
 }
 .session-item small {
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-top: 3px;
+  margin: 1px 0 0 16px;
   font-size: var(--text-sm);
   color: var(--muted);
   white-space: nowrap;
@@ -301,6 +304,9 @@ kbd {
 }
 .session-item small > span {
   flex-shrink: 0;
+}
+.session-item small > .session-project {
+  flex-shrink: 1;
 }
 .session-item small > .session-state {
   flex: 0 1 auto;
@@ -322,6 +328,11 @@ kbd {
 }
 .session-state.waiting {
   color: var(--warning-text);
+}
+.session-project {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .session-state.waiting svg {
   color: var(--warning);
@@ -984,4 +995,30 @@ button.search:hover {
 .workspace-actions {
   display: flex;
   gap: 8px;
+}
+
+/* The agents sit at the foot of the sidebar, above nothing else. */
+.sidebar-agents {
+  flex-shrink: 0;
+  margin: 8px -12px 0;
+  padding: 4px 12px 0;
+  border-top: 1px solid var(--border);
+}
+.sidebar-agents .section-label {
+  margin-top: 8px;
+}
+.sidebar-agents .agent-row {
+  height: 28px;
+  font-size: var(--text-md);
+}
+/* "Needs you" reads in amber, and its rows arrive with a short slide. */
+.section-head.attention .section-toggle {
+  color: var(--warning-text);
+}
+.needs-group .session-item {
+  animation: motion-enter var(--motion) var(--ease-out);
+}
+/* In "Needs you", the state is what matters: the project name gives way. */
+.needs-group .session-item small > .session-state {
+  flex-shrink: 0;
 }

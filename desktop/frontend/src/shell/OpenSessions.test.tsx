@@ -36,22 +36,23 @@ it("groups by project, shows explicit states, supports keyboard switching and gu
     );
   }
   render(<Tabs />);
+  // The conversation that needs you comes first, under "Needs you".
+  expect(screen.getByRole("heading", { name: "Needs you" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "api" })).toBeVisible();
-  screen.getByRole("button", { name: /Fix webhook retries Codex/ }).focus();
-  await userEvent.keyboard("{End}");
   const review = screen.getByRole("button", {
-    name: /Review checkout Claude · Needs your input/,
+    name: /Review checkout\s+Claude\s+Needs your input · api/,
   });
+  const fix = screen.getByRole("button", { name: /Fix webhook retries Codex/ });
+  fix.focus();
+  await userEvent.keyboard("{Home}");
   expect(review).toHaveFocus();
   expect(review).toHaveAttribute("aria-pressed", "true");
   expect(
     screen.getByRole("button", { name: "Close Review checkout" }),
   ).toBeDisabled();
-  await userEvent.keyboard("{ArrowUp}");
-  expect(
-    screen.getByRole("button", { name: /Fix webhook retries Codex/ }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await userEvent.keyboard("{ArrowUp}");
+  await userEvent.keyboard("{ArrowDown}");
+  expect(fix).toHaveAttribute("aria-pressed", "true");
+  await userEvent.keyboard("{ArrowDown}");
   expect(review).toHaveAttribute("aria-pressed", "true");
   await userEvent.click(
     screen.getByRole("button", { name: "Close Fix webhook retries" }),

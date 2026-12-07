@@ -280,6 +280,23 @@ export default function Sidebar({
         ))}
       </div>
       <div className="sidebar-scroll">
+        {chats.length > 0 && (
+          <OpenSessions
+            chats={chats}
+            active={activeChat}
+            onSelect={onSelectChat}
+            onClose={onCloseChat}
+            onBeside={onBesideChat}
+            beside={besideChat}
+            closing={closingChat}
+            folded={folded}
+            onFold={onFold}
+          />
+        )}
+      </div>
+      {/* The agents, at the foot: whether each is there, what it is doing
+          and how much of its plan limits it has used. */}
+      <div className="sidebar-agents">
         <SectionToggle
           label="Agents"
           folded={agentsFolded}
@@ -321,29 +338,6 @@ export default function Sidebar({
               </div>
             );
           })}
-        {chats.length > 0 && (
-          <>
-            {needsYou > 0 && (
-              <p className="needs-you" role="status">
-                <Icon name="alert" size={13} />
-                {needsYou === 1
-                  ? "1 conversation needs you"
-                  : `${needsYou} conversations need you`}
-              </p>
-            )}
-            <OpenSessions
-              chats={chats}
-              active={activeChat}
-              onSelect={onSelectChat}
-              onClose={onCloseChat}
-              onBeside={onBesideChat}
-              beside={besideChat}
-              closing={closingChat}
-              folded={folded}
-              onFold={onFold}
-            />
-          </>
-        )}
       </div>
     </aside>
   );
