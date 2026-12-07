@@ -92,6 +92,7 @@ dialog[open]::backdrop {
 /* New messages and steps ease in; text growing inside one does not. */
 .chat-message,
 .tool-step,
+.approval-card,
 .palette-snippet {
   animation: motion-enter var(--motion) var(--ease-out);
 }

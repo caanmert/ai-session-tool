@@ -982,6 +982,22 @@
 .fold-toggle[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
+/* A folded section says how it stands, such as a command still running. */
+.fold-note {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--muted);
+}
+.fold-note.running {
+  color: var(--success-text);
+}
+.fold-note.failed {
+  color: var(--danger-text);
+}
+/* What a section shows eases in when it is opened. */
+.fold-heading + :not(.fold-heading) {
+  animation: motion-enter var(--motion) var(--ease-out);
+}
 
 /* Less frequent actions, in two menus */
 .details-actions {

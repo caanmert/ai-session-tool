@@ -333,9 +333,8 @@ export default function DetailsPanel({
               Review all changes
             </button>
             <p className="details-note">
-              Compared with the last commit. Click a line number in a diff to
-              comment on it. Nothing is committed or pushed until you confirm
-              it.
+              Compared with the last commit. Nothing is committed or pushed
+              until you confirm it.
             </p>
           </>
         )}
@@ -468,7 +467,62 @@ export default function DetailsPanel({
             </p>
           </section>
         )}
-        {!chat.review && <RunPanel chatId={chat.id} onDraft={onDraft} />}
+        <FoldHeading
+          title="Session"
+          open={sessionOpen}
+          onToggle={toggleSession}
+        />
+        {sessionOpen && (
+          <dl className="details-facts">
+            <div>
+              <dt>Model</dt>
+              <dd className="mono">
+                {chat.activeModel || chat.settings?.model || "Agent default"}
+              </dd>
+            </div>
+            {session && (
+              <>
+                <div>
+                  <dt>Turns</dt>
+                  <dd>
+                    {plural(session.userTurns, "prompt")} ·{" "}
+                    {plural(session.assistantTurns, "reply", "replies")}
+                  </dd>
+                </div>
+                <div title={usageBreakdown(session)}>
+                  <dt>Tokens</dt>
+                  <dd>{sessionTokens(session)}</dd>
+                </div>
+                {sessionCost(session) && (
+                  <div title="What this usage would cost at API list prices. A subscription is not billed this way.">
+                    <dt>At API prices</dt>
+                    <dd>{sessionCost(session)}</dd>
+                  </div>
+                )}
+              </>
+            )}
+            {context && (
+              <div title={`${context.tokens} after the latest response`}>
+                <dt>Context</dt>
+                <dd className={`context-fact ${context.level}`}>
+                  <span className="usage-meter" aria-hidden="true">
+                    <i style={{ width: `${context.share * 100}%` }} />
+                  </span>
+                  {context.percent}% used
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Project</dt>
+              <dd className="mono" title={chat.project}>
+                {chat.project}
+              </dd>
+            </div>
+          </dl>
+        )}
+        {!chat.review && (
+          <RunPanel chatId={chat.id} onDraft={onDraft} initiallyOpen={false} />
+        )}
         {!chat.review && (
           <AgentToolsSection chatId={chat.id} tool={chat.tool} />
         )}
@@ -669,59 +723,6 @@ export default function DetailsPanel({
               ? "The conversation could not be copied."
               : copied}
           </p>
-        )}
-        <FoldHeading
-          title="Session"
-          open={sessionOpen}
-          onToggle={toggleSession}
-        />
-        {sessionOpen && (
-          <dl className="details-facts">
-            <div>
-              <dt>Model</dt>
-              <dd className="mono">
-                {chat.activeModel || chat.settings?.model || "Agent default"}
-              </dd>
-            </div>
-            {session && (
-              <>
-                <div>
-                  <dt>Turns</dt>
-                  <dd>
-                    {plural(session.userTurns, "prompt")} ·{" "}
-                    {plural(session.assistantTurns, "reply", "replies")}
-                  </dd>
-                </div>
-                <div title={usageBreakdown(session)}>
-                  <dt>Tokens</dt>
-                  <dd>{sessionTokens(session)}</dd>
-                </div>
-                {sessionCost(session) && (
-                  <div title="What this usage would cost at API list prices. A subscription is not billed this way.">
-                    <dt>At API prices</dt>
-                    <dd>{sessionCost(session)}</dd>
-                  </div>
-                )}
-              </>
-            )}
-            {context && (
-              <div title={`${context.tokens} after the latest response`}>
-                <dt>Context</dt>
-                <dd className={`context-fact ${context.level}`}>
-                  <span className="usage-meter" aria-hidden="true">
-                    <i style={{ width: `${context.share * 100}%` }} />
-                  </span>
-                  {context.percent}% used
-                </dd>
-              </div>
-            )}
-            <div>
-              <dt>Project</dt>
-              <dd className="mono" title={chat.project}>
-                {chat.project}
-              </dd>
-            </div>
-          </dl>
         )}
         {revealError && (
           <p className="details-note error" role="alert">
