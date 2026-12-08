@@ -1119,7 +1119,14 @@ try {
   await page.screenshot({
     path: `${screenshots}/desktop-settings${suffix}.png`,
   });
+  // Settings shows one page at a time, chosen from its side menu.
+  const settingsNav = page.getByRole("navigation", {
+    name: "Settings sections",
+  });
+  const settingsPage = (name) =>
+    settingsNav.getByRole("button", { name: new RegExp(`^${name}`) }).click();
   // Spending limits, under Agents.
+  await settingsPage("Agents");
   const spending = page.locator("section", {
     has: page.locator("#settings-spending"),
   });
@@ -1136,7 +1143,8 @@ try {
   await page.screenshot({
     path: join(tmpdir(), `ais-spending${suffix}.png`),
   });
-  // Work copies, further down Settings.
+  // Work copies.
+  await settingsPage("Work copies");
   const copies = page.locator("section", {
     has: page.locator("#settings-copies"),
   });
@@ -1148,7 +1156,8 @@ try {
   await page.screenshot({
     path: join(tmpdir(), `ais-work-copies${suffix}.png`),
   });
-  // Saved prompts, further down Settings.
+  // Saved prompts.
+  await settingsPage("Saved prompts");
   const savedPrompts = page.getByRole("region", { name: "Saved prompts" });
   await savedPrompts
     .getByText("Write tests for the changes", { exact: true })
@@ -1160,7 +1169,8 @@ try {
   await page.screenshot({
     path: `${screenshots}/desktop-prompts${suffix}.png`,
   });
-  // Scheduled tasks, below the saved prompts.
+  // Scheduled tasks.
+  await settingsPage("Scheduled tasks");
   const schedules = page.getByRole("region", { name: "Scheduled tasks" });
   await schedules.getByText("Dependency updates", { exact: true }).waitFor();
   await schedules.scrollIntoViewIfNeeded();
@@ -1186,7 +1196,7 @@ try {
   await resize(960, 640);
   const formOverflow = await page.evaluate(() => {
     const form = document.querySelector(".schedule-form");
-    const settings = document.querySelector(".settings");
+    const settings = document.querySelector(".settings-page");
     const wide = [...form.querySelectorAll("*")]
       .filter(
         (el) =>

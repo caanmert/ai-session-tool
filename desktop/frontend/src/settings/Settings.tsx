@@ -61,188 +61,216 @@ export default function Settings({
   /** A section to scroll to, such as "schedules", with a changing key. */
   focusSection?: { id: string; at: number };
 }) {
+  const [page, setPage] = useState(SETTINGS_PAGES[0].id);
+  // ⌘K opens a section: show the page it is on and bring it into view.
+  useEffect(() => {
+    if (!focusSection) return;
+    setPage(pageOf(focusSection.id));
+    requestAnimationFrame(() =>
+      sectionElement(focusSection.id)?.scrollIntoView?.({ block: "start" }),
+    );
+  }, [focusSection]);
+  const on = (id: string) => pageOf(id) === page;
   const [notify, setNotify] = useState(notificationsEnabled);
   const [needsOnly, setNeedsOnly] = useState(notifyOnlyWhenNeeded);
   const [notifyError, setNotifyError] = useState("");
   return (
     <div className="settings" role="region" aria-label="Settings">
-      <SettingsIndex focus={focusSection} />
-      <section aria-labelledby="settings-look">
-        {/* The control below carries the "Appearance" label. */}
-        <h2 id="settings-look">Look</h2>
-        <div className="setting-group">
-          <AppearanceSetting {...appearance} />
-          <p className="setting-note">
-            System follows your Mac and changes with it.
-          </p>
-        </div>
-      </section>
-
-      <section aria-labelledby="settings-notifications">
-        <h2 id="settings-notifications">Notifications</h2>
-        <div className="setting-group">
-          <label className="setting-check">
-            <input
-              type="checkbox"
-              checked={notify}
-              onChange={(e) => {
-                setNotify(e.target.checked);
-                setNotifyError(
-                  setNotificationsEnabled(e.target.checked)
-                    ? ""
-                    : "This choice could not be saved and applies until you quit.",
-                );
-              }}
-            />
-            <span>
-              Notify me when an agent needs me or finishes
-              <small>
-                Only while ais is in the background; clicking one opens its
-                conversation. macOS asks for permission the first time. The Dock
-                icon shows the count either way.
-              </small>
-            </span>
-          </label>
-          <label className="setting-check nested">
-            <input
-              type="checkbox"
-              checked={needsOnly}
-              disabled={!notify}
-              onChange={(e) => {
-                setNeedsOnly(e.target.checked);
-                setNotifyError(
-                  setNotifyOnlyWhenNeeded(e.target.checked)
-                    ? ""
-                    : "This choice could not be saved and applies until you quit.",
-                );
-              }}
-            />
-            <span>
-              Only when an agent needs me
-              <small>
-                An approval, a question or an error; not when a response just
-                finishes.
-              </small>
-            </span>
-          </label>
-          {notifyError && (
-            <p className="setting-note" role="status">
-              {notifyError}
+      <SettingsNav
+        page={page}
+        onPage={(id) => {
+          setPage(id);
+          document.querySelector(".settings-page")?.scrollTo?.({ top: 0 });
+        }}
+        tools={tools}
+      />
+      <div className="settings-page" key={page}>
+        <section aria-labelledby="settings-look" hidden={!on("look")}>
+          {/* The control below carries the "Appearance" label. */}
+          <h2 id="settings-look">Look</h2>
+          <div className="setting-group">
+            <AppearanceSetting {...appearance} />
+            <p className="setting-note">
+              System follows your Mac and changes with it.
             </p>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
 
-      <section aria-labelledby="settings-agents">
-        <div className="settings-heading">
-          <h2 id="settings-agents">Agents</h2>
-          <button
-            className="button secondary"
-            disabled={checking}
-            onClick={onCheck}
-          >
-            <Icon name="refresh" size={14} />
-            {checking ? "Checking…" : "Check again"}
-          </button>
-        </div>
-        <p className="setting-note">
-          ais uses the agents installed on this Mac and their own sign-in. It
-          looks in your PATH, ~/.local/bin, /opt/homebrew/bin and
-          /usr/local/bin.
-        </p>
-        {tools.map((tool) => {
-          const state = health.find((item) => item.tool === tool.name);
-          return (
-            <div
-              className={`setting-group agent-card ${tool.available && !state?.problem ? "" : "missing"}`}
-              key={tool.name}
+        <section
+          aria-labelledby="settings-notifications"
+          hidden={!on("notifications")}
+        >
+          <h2 id="settings-notifications">Notifications</h2>
+          <div className="setting-group">
+            <label className="setting-check">
+              <input
+                type="checkbox"
+                checked={notify}
+                onChange={(e) => {
+                  setNotify(e.target.checked);
+                  setNotifyError(
+                    setNotificationsEnabled(e.target.checked)
+                      ? ""
+                      : "This choice could not be saved and applies until you quit.",
+                  );
+                }}
+              />
+              <span>
+                Notify me when an agent needs me or finishes
+                <small>
+                  Only while ais is in the background; clicking one opens its
+                  conversation. macOS asks for permission the first time. The
+                  Dock icon shows the count either way.
+                </small>
+              </span>
+            </label>
+            <label className="setting-check nested">
+              <input
+                type="checkbox"
+                checked={needsOnly}
+                disabled={!notify}
+                onChange={(e) => {
+                  setNeedsOnly(e.target.checked);
+                  setNotifyError(
+                    setNotifyOnlyWhenNeeded(e.target.checked)
+                      ? ""
+                      : "This choice could not be saved and applies until you quit.",
+                  );
+                }}
+              />
+              <span>
+                Only when an agent needs me
+                <small>
+                  An approval, a question or an error; not when a response just
+                  finishes.
+                </small>
+              </span>
+            </label>
+            {notifyError && (
+              <p className="setting-note" role="status">
+                {notifyError}
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section aria-labelledby="settings-agents" hidden={!on("agents")}>
+          <div className="settings-heading">
+            <h2 id="settings-agents">Agents</h2>
+            <button
+              className="button secondary"
+              disabled={checking}
+              onClick={onCheck}
             >
-              <AgentMark tool={tool.name} />
-              <div>
-                <strong>{toolLabel(tool.name)}</strong>
-                <code>{tool.available ? tool.path : install[tool.name]}</code>
-                {!tool.available && (
-                  <small>
-                    Install it with the command above, sign in from its command
-                    line, then check again.
-                  </small>
-                )}
-                {tool.available && state?.version && (
-                  <small>Version {state.version}</small>
-                )}
-                {state?.problem && (
-                  <small className="problem" role="alert">
-                    {state.problem} Updating ais, or installing version{" "}
-                    {state.tested} of this agent, should fix it.
-                  </small>
+              <Icon name="refresh" size={14} />
+              {checking ? "Checking…" : "Check again"}
+            </button>
+          </div>
+          <p className="setting-note">
+            ais uses the agents installed on this Mac and their own sign-in. It
+            looks in your PATH, ~/.local/bin, /opt/homebrew/bin and
+            /usr/local/bin.
+          </p>
+          {tools.map((tool) => {
+            const state = health.find((item) => item.tool === tool.name);
+            return (
+              <div
+                className={`setting-group agent-card ${tool.available && !state?.problem ? "" : "missing"}`}
+                key={tool.name}
+              >
+                <AgentMark tool={tool.name} />
+                <div>
+                  <strong>{toolLabel(tool.name)}</strong>
+                  <code>{tool.available ? tool.path : install[tool.name]}</code>
+                  {!tool.available && (
+                    <small>
+                      Install it with the command above, sign in from its
+                      command line, then check again.
+                    </small>
+                  )}
+                  {tool.available && state?.version && (
+                    <small>Version {state.version}</small>
+                  )}
+                  {state?.problem && (
+                    <small className="problem" role="alert">
+                      {state.problem} Updating ais, or installing version{" "}
+                      {state.tested} of this agent, should fix it.
+                    </small>
+                  )}
+                </div>
+                {tool.available && state?.problem ? (
+                  <span className="chip status error">
+                    <Icon name="alert" size={12} /> Not compatible
+                  </span>
+                ) : tool.available ? (
+                  <span className="chip status found">
+                    <Icon name="check" size={12} /> Installed
+                  </span>
+                ) : (
+                  <span className="chip status error">
+                    <Icon name="alert" size={12} /> Not installed
+                  </span>
                 )}
               </div>
-              {tool.available && state?.problem ? (
-                <span className="chip status error">
-                  <Icon name="alert" size={12} /> Not compatible
-                </span>
-              ) : tool.available ? (
-                <span className="chip status found">
-                  <Icon name="check" size={12} /> Installed
-                </span>
-              ) : (
-                <span className="chip status error">
-                  <Icon name="alert" size={12} /> Not installed
-                </span>
-              )}
-            </div>
-          );
-        })}
-        <p className="setting-note">
-          Checking asks each agent for its version and options only. It does not
-          contact a model.
-        </p>
-      </section>
+            );
+          })}
+          <p className="setting-note">
+            Checking asks each agent for its version and options only. It does
+            not contact a model.
+          </p>
+        </section>
 
-      <SpendingSection />
+        {on("spending") && <SpendingSection />}
 
-      <SkillsSection tools={tools} projects={projects} project={project} />
+        {on("skills") && (
+          <SkillsSection tools={tools} projects={projects} project={project} />
+        )}
 
-      <SavedPromptsSection />
+        {on("prompts") && <SavedPromptsSection />}
 
-      <SchedulesSection
-        tools={tools}
-        projects={projects}
-        onOpenChat={onOpenChat}
-      />
+        {on("schedules") && (
+          <SchedulesSection
+            tools={tools}
+            projects={projects}
+            onOpenChat={onOpenChat}
+          />
+        )}
 
-      <WorkCopiesSection onOpenChat={onOpenChat} />
+        {on("copies") && <WorkCopiesSection onOpenChat={onOpenChat} />}
 
-      <section aria-labelledby="settings-shortcuts">
-        <h2 id="settings-shortcuts">Keyboard shortcuts</h2>
-        <dl className="setting-group shortcut-list">
-          {shortcuts.map(([keys, action]) => (
-            <div key={keys}>
-              <dt>{action}</dt>
-              <dd>
-                <kbd>{keys}</kbd>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+        <section aria-labelledby="settings-shortcuts" hidden={!on("shortcuts")}>
+          <h2 id="settings-shortcuts">Keyboard shortcuts</h2>
+          <dl className="setting-group shortcut-list">
+            {shortcuts.map(([keys, action]) => (
+              <div key={keys}>
+                <dt>{action}</dt>
+                <dd>
+                  <kbd>{keys}</kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-      <section aria-labelledby="settings-data">
-        <h2 id="settings-data">Your data</h2>
-        <p className="setting-note">
-          Conversations opened here, drafts and review snapshots are stored on
-          this Mac in the ais data folder. Each agent keeps its own transcripts
-          in its own store. Nothing is sent to an agent until you start a task.
-        </p>
-      </section>
+        <section aria-labelledby="settings-data" hidden={!on("data")}>
+          <h2 id="settings-data">Your data</h2>
+          <p className="setting-note">
+            Conversations opened here, drafts and review snapshots are stored on
+            this Mac in the ais data folder. Each agent keeps its own
+            transcripts in its own store. Nothing is sent to an agent until you
+            start a task.
+          </p>
+        </section>
+      </div>
     </div>
   );
 }
 
-/** Settings' sections, in page order, for the index and for ⌘K. */
+/** Settings' sections, in order, for ⌘K. */
 export const SETTINGS_SECTIONS: [string, string][] = [
   ["look", "Look"],
   ["notifications", "Notifications"],
+  ["data", "Your data"],
   ["agents", "Agents"],
   ["spending", "Spending limits"],
   ["skills", "Skills"],
@@ -250,59 +278,66 @@ export const SETTINGS_SECTIONS: [string, string][] = [
   ["schedules", "Scheduled tasks"],
   ["copies", "Work copies"],
   ["shortcuts", "Keyboard shortcuts"],
-  ["data", "Your data"],
 ];
+
+/** The pages of Settings, one shown at a time, and the sections on each. */
+export const SETTINGS_PAGES: {
+  id: string;
+  label: string;
+  sections: string[];
+}[] = [
+  {
+    id: "general",
+    label: "General",
+    sections: ["look", "notifications", "data"],
+  },
+  { id: "agents", label: "Agents", sections: ["agents", "spending"] },
+  { id: "skills", label: "Skills", sections: ["skills"] },
+  { id: "prompts", label: "Saved prompts", sections: ["prompts"] },
+  { id: "schedules", label: "Scheduled tasks", sections: ["schedules"] },
+  { id: "copies", label: "Work copies", sections: ["copies"] },
+  { id: "shortcuts", label: "Keyboard shortcuts", sections: ["shortcuts"] },
+];
+
+function pageOf(section: string) {
+  return (
+    SETTINGS_PAGES.find((page) => page.sections.includes(section))?.id ||
+    SETTINGS_PAGES[0].id
+  );
+}
 
 function sectionElement(id: string) {
   return document.getElementById(`settings-${id}`)?.closest("section");
 }
 
 /**
- * Links to each section of Settings at the top of the page. The section in
- * view is marked as it scrolls, and ⌘K can open a section directly.
+ * Settings' pages, down the side: one page shows at a time, so Settings
+ * never becomes one long scroll. An agent that is missing is flagged here.
  */
-function SettingsIndex({ focus }: { focus?: { id: string; at: number } }) {
-  const [current, setCurrent] = useState("look");
-  useEffect(() => {
-    if (!focus) return;
-    sectionElement(focus.id)?.scrollIntoView?.({ block: "start" });
-    setCurrent(focus.id);
-  }, [focus]);
-  // The current section is the last one whose heading has reached the
-  // top of the page, just under the index.
-  useEffect(() => {
-    const page = document.querySelector<HTMLElement>(".settings");
-    if (!page) return;
-    const mark = () => {
-      const top = page.getBoundingClientRect().top + 90;
-      let at = SETTINGS_SECTIONS[0][0];
-      for (const [id] of SETTINGS_SECTIONS) {
-        const el = sectionElement(id);
-        if (el && el.getBoundingClientRect().top <= top) at = id;
-      }
-      // At the bottom, the last section counts even if its heading is lower.
-      if (page.scrollTop + page.clientHeight >= page.scrollHeight - 2)
-        at = SETTINGS_SECTIONS.at(-1)![0];
-      setCurrent(at);
-    };
-    page.addEventListener("scroll", mark, { passive: true });
-    return () => page.removeEventListener("scroll", mark);
-  }, []);
+function SettingsNav({
+  page,
+  onPage,
+  tools,
+}: {
+  page: string;
+  onPage: (id: string) => void;
+  tools: Tool[];
+}) {
+  const missing = tools.filter((tool) => !tool.available).length;
   return (
-    <nav className="settings-index" aria-label="Settings sections">
-      {SETTINGS_SECTIONS.map(([id, label]) => (
-        <a
+    <nav className="settings-nav" aria-label="Settings sections">
+      {SETTINGS_PAGES.map(({ id, label }) => (
+        <button
           key={id}
-          href={`#settings-${id}`}
-          aria-current={current === id ? "true" : undefined}
-          onClick={(e) => {
-            e.preventDefault();
-            sectionElement(id)?.scrollIntoView?.({ block: "start" });
-            setCurrent(id);
-          }}
+          type="button"
+          aria-current={page === id ? "page" : undefined}
+          onClick={() => onPage(id)}
         >
           {label}
-        </a>
+          {id === "agents" && missing > 0 && (
+            <small className="settings-nav-note">{missing} not installed</small>
+          )}
+        </button>
       ))}
     </nav>
   );

@@ -714,10 +714,6 @@ describe("desktop workflows", () => {
       "dark",
     );
     expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(within(settings).getByText("/bin/codex")).toBeVisible();
-    expect(within(settings).getByText("Installed")).toBeVisible();
-    expect(within(settings).getByText("Not installed")).toBeVisible();
-    expect(within(settings).getByText("⌘K")).toBeVisible();
     // Notifications are on by default and can be turned off.
     const notify = within(settings).getByRole("checkbox", {
       name: /Notify me when an agent needs me or finishes/,
@@ -736,6 +732,20 @@ describe("desktop workflows", () => {
     expect(window.localStorage.getItem("ais:notifications-needs:v1")).toBe(
       "on",
     );
+    // One page at a time: Agents, then Keyboard shortcuts.
+    const nav = within(settings).getByRole("navigation", {
+      name: "Settings sections",
+    });
+    expect(
+      within(nav).getByRole("button", { name: "Agents 1 not installed" }),
+    ).toBeVisible();
+    await userEvent.click(within(nav).getByRole("button", { name: /^Agents/ }));
+    expect(
+      within(settings).queryByRole("combobox", { name: "Appearance" }),
+    ).toBeNull();
+    expect(within(settings).getByText("/bin/codex")).toBeVisible();
+    expect(within(settings).getByText("Installed")).toBeVisible();
+    expect(within(settings).getByText("Not installed")).toBeVisible();
     await userEvent.click(
       within(settings).getByRole("button", { name: "Check again" }),
     );

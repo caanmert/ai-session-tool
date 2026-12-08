@@ -29,42 +29,44 @@ const props = {
   onCheck: vi.fn(),
 };
 
-test("an index jumps to each section and marks the one chosen", async () => {
-  const scrolled: string[] = [];
-  Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
-    scrolled.push(this.querySelector("h2")?.textContent || "");
-  });
+test("shows one page at a time, chosen from the side", async () => {
   const view = render(<Settings {...props} />);
-  const index = screen.getByRole("navigation", { name: "Settings sections" });
+  const nav = screen.getByRole("navigation", { name: "Settings sections" });
   expect(
-    within(index)
-      .getAllByRole("link")
+    within(nav)
+      .getAllByRole("button")
       .map((a) => a.textContent),
   ).toEqual([
-    "Look",
-    "Notifications",
+    "General",
     "Agents",
-    "Spending limits",
     "Skills",
     "Saved prompts",
     "Scheduled tasks",
     "Work copies",
     "Keyboard shortcuts",
-    "Your data",
   ]);
-  await userEvent.click(
-    within(index).getByRole("link", { name: "Scheduled tasks" }),
+  // General: look, notifications and your data.
+  expect(within(nav).getByRole("button", { name: "General" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
-  expect(scrolled.at(-1)).toBe("Scheduled tasks");
+  expect(screen.getByRole("heading", { name: "Look" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Your data" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Agents" })).toBeNull();
+  await userEvent.click(within(nav).getByRole("button", { name: "Agents" }));
+  expect(screen.getByRole("heading", { name: "Agents" })).toBeVisible();
   expect(
-    within(index).getByRole("link", { name: "Scheduled tasks" }),
-  ).toHaveAttribute("aria-current", "true");
-  // Opened from ⌘K on a section.
+    screen.getByRole("heading", { name: "Spending limits" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Look" })).toBeNull();
+  // Opened from ⌘K on a section: its page shows, marked in the side menu.
   view.rerender(
     <Settings {...props} focusSection={{ id: "shortcuts", at: 1 }} />,
   );
-  expect(scrolled.at(-1)).toBe("Keyboard shortcuts");
   expect(
-    within(index).getByRole("link", { name: "Keyboard shortcuts" }),
-  ).toHaveAttribute("aria-current", "true");
+    screen.getByRole("heading", { name: "Keyboard shortcuts" }),
+  ).toBeVisible();
+  expect(
+    within(nav).getByRole("button", { name: "Keyboard shortcuts" }),
+  ).toHaveAttribute("aria-current", "page");
 });

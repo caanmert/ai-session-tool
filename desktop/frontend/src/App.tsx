@@ -1220,6 +1220,7 @@ export default function App() {
               onClick={() => {
                 setActiveChat("");
                 setPage("settings");
+                setSettingsSection({ id: "agents", at: Date.now() });
               }}
             >
               See details in Settings
