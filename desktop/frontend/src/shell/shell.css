@@ -514,6 +514,10 @@ kbd {
   .project-switcher select {
     max-width: 150px;
   }
+  /* Narrow: the pill keeps its count; the words move to its tooltip. */
+  .need-pill .need-words {
+    display: none;
+  }
 }
 @media (max-height: 720px) {
   .workspace-header {
@@ -533,6 +537,10 @@ button.search {
 }
 button.search span {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 button.search:hover {
   background: var(--surface-hover);
