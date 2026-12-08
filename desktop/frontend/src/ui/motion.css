@@ -124,6 +124,13 @@ details[open] > :not(summary) {
 }
 
 /* Running: a small arc turns (the chip, a running step). */
+/* Something that just appeared and wants a glance: a small pop. */
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
 @keyframes motion-spin {
   to {
     transform: rotate(360deg);

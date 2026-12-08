@@ -152,8 +152,8 @@ try {
     };
   }, mode);
   await page.goto(process.argv[2] || "http://127.0.0.1:5183");
-  // Terminal runs opens from the Agents board.
-  await page.getByRole("button", { name: /^Agents board/ }).click();
+  // Terminal runs opens from the Board.
+  await page.getByRole("button", { name: /^Board/ }).click();
   await page
     .getByRole("button", { name: "Terminal runs", exact: true })
     .click();
@@ -195,8 +195,8 @@ try {
   await page.screenshot({ path: `${output}/desktop-runs-${mode}.png` });
   await page.setViewportSize({ width: 960, height: 640 });
   await page.reload();
-  // Terminal runs opens from the Agents board.
-  await page.getByRole("button", { name: /^Agents board/ }).click();
+  // Terminal runs opens from the Board.
+  await page.getByRole("button", { name: /^Board/ }).click();
   await page
     .getByRole("button", { name: "Terminal runs", exact: true })
     .click();

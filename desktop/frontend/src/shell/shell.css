@@ -191,31 +191,26 @@ kbd {
   color: var(--danger-text);
 }
 /* Session and weekly use under an agent; opens Usage limits. */
+/* An agent near or at a plan limit says so in its row, in place of
+   "Available"; it opens Usage. */
 .agent-limit {
-  display: block;
-  width: calc(100% - 28px);
-  margin: -6px 0 4px 28px;
-  padding: 1px 0;
+  margin-left: auto;
+  padding: 0;
   border: 0;
   background: none;
-  text-align: left;
-  font-size: var(--text-xs);
-  color: var(--muted);
+  font-size: var(--text-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.agent-limit:hover {
-  color: var(--text);
-}
-.agent-limit .warning {
+.agent-limit.warning {
   color: var(--warning-text);
 }
-.agent-limit .reached {
+.agent-limit.reached {
   color: var(--danger-text);
 }
-.agent-limit .sep {
-  color: var(--muted);
+.agent-limit:hover {
+  text-decoration: underline;
 }
 
 /* A bare agent dot inside a line of text. */
@@ -450,7 +445,55 @@ kbd {
 .usage-glance .glance {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+/* Each agent's tightest limit as a short bar in its colour. */
+.glance-bar {
+  position: relative;
+  width: 28px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border);
+}
+.glance-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--muted);
+}
+.glance-bar i.claude {
+  background: var(--agent-claude);
+}
+.glance-bar i.codex {
+  background: var(--agent-codex);
+}
+.glance.warning .glance-bar i {
+  background: var(--warning);
+}
+.glance.reached .glance-bar i {
+  background: var(--danger);
+}
+/* "2 need you": straight to the board. */
+.need-pill {
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
+  height: 26px;
+  margin: 0 4px;
+  padding: 0 10px;
+  border: 1px solid var(--warning-border);
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  animation: motion-pop var(--motion) var(--ease-out);
+}
+.need-pill:hover {
+  background: var(--warning-tint);
 }
 .usage-glance .glance.warning {
   color: var(--warning-text);

@@ -1,4 +1,3 @@
-import AgentMark from "../AgentMark";
 import Icon from "../Icon";
 import { toolLabel, type AgentUsage, type Snapshot } from "../api";
 import { tightest } from "../usage/limits";
@@ -14,6 +13,8 @@ export default function TopBar({
   onToggleSidebar,
   usage,
   onUsage,
+  needs = 0,
+  onNeeds,
   onSettings,
   page,
 }: {
@@ -29,6 +30,9 @@ export default function TopBar({
   /** Each agent's plan limits, once read. */
   usage?: AgentUsage[];
   onUsage: () => void;
+  /** How many conversations wait for you, and where they are shown. */
+  needs?: number;
+  onNeeds?: () => void;
   onSettings: () => void;
   /** The page on screen, to mark Usage or Settings as current. */
   page?: string;
@@ -95,10 +99,20 @@ export default function TopBar({
       </div>
       <button className="search" aria-haspopup="dialog" onClick={onSearch}>
         <Icon name="search" size={15} />
-        <span>Search conversations, projects and actions…</span>
+        <span>Search or run a command</span>
         <kbd>⌘K</kbd>
       </button>
       <div className="top-actions">
+        {!!needs && onNeeds && (
+          <button
+            className="need-pill"
+            title="Conversations waiting for you. Open the board"
+            onClick={onNeeds}
+          >
+            <Icon name="alert" size={12} />
+            {needs} need you
+          </button>
+        )}
         <button
           className="usage-glance"
           aria-label="Usage"
@@ -109,7 +123,12 @@ export default function TopBar({
           {glance.length ? (
             glance.map(({ agent, worst }) => (
               <span key={agent.tool} className={`glance ${worst.level}`}>
-                <AgentMark tool={agent.tool} dot />
+                <span className="glance-bar" aria-hidden="true">
+                  <i
+                    className={agent.tool}
+                    style={{ width: `${Math.min(100, worst.percent)}%` }}
+                  />
+                </span>
                 {Math.round(worst.percent)}%
               </span>
             ))

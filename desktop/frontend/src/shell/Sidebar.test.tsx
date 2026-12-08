@@ -123,7 +123,7 @@ test("the narrow sidebar keeps every destination, agent and conversation reachab
     expect(within(sidebar).queryByRole("button", { name })).toBeNull();
   // A conversation waiting for you is counted on the board.
   expect(
-    within(sidebar).getByRole("button", { name: "Agents board, 1 need you" }),
+    within(sidebar).getByRole("button", { name: "Board, 1 need you" }),
   ).toHaveTextContent("1");
   expect(
     within(sidebar).getByRole("button", {

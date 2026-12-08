@@ -98,34 +98,6 @@ function limitParts(agent: AgentUsage) {
   return parts;
 }
 
-/** The agent's session and weekly use, under its row; opens Usage limits. */
-function LimitGlance({
-  agent,
-  onOpen,
-}: {
-  agent: AgentUsage;
-  onOpen: () => void;
-}) {
-  const parts = limitParts(agent);
-  if (!parts.length) return null;
-  const summary = parts.map((part) => part.text).join(", ");
-  return (
-    <button
-      className="agent-limit"
-      aria-label={`${toolLabel(agent.tool)}: ${summary}. Open usage limits`}
-      title="Usage"
-      onClick={onOpen}
-    >
-      {parts.map((part, i) => (
-        <span key={part.text} className={part.level}>
-          {i > 0 && <span className="sep"> · </span>}
-          {part.text}
-        </span>
-      ))}
-    </button>
-  );
-}
-
 export default function Sidebar({
   view,
   snapshot,
@@ -176,23 +148,23 @@ export default function Sidebar({
 }) {
   const needsYou = chats.filter((chat) => chat.status === "waiting").length;
   // Three destinations. Usage and Settings sit in the top bar, Terminal runs
-  // on the Agents board and Saved work on History, so the rest of the
+  // on the Board and Saved work on History, so the rest of the
   // sidebar is left to your open conversations.
   const nav: Parameters<typeof NavItem>[0][] = [
+    {
+      icon: "grid",
+      label: "Board",
+      current: view === "board",
+      count: needsYou || undefined,
+      attention: needsYou > 0,
+      onClick: onBoard,
+    },
     {
       icon: "message",
       label: "History",
       current: view === "history",
       count: rail ? undefined : (snapshot?.sessions.length ?? "—"),
       onClick: onHistory,
-    },
-    {
-      icon: "grid",
-      label: "Agents board",
-      current: view === "board",
-      count: needsYou || undefined,
-      attention: needsYou > 0,
-      onClick: onBoard,
     },
     {
       icon: "issue",
@@ -312,29 +284,41 @@ export default function Sidebar({
             const limits = tool.available
               ? usage?.find((agent) => agent.tool === tool.name)
               : undefined;
+            const parts = limits ? limitParts(limits) : [];
+            const alert =
+              parts.find((part) => part.level === "reached") ||
+              parts.find((part) => part.level === "warning");
             return (
-              <div className="agent-block" key={tool.name}>
-                <div
-                  className="agent-row"
-                  title={tool.available ? tool.path : undefined}
-                >
-                  <AgentMark tool={tool.name} dot />
-                  <span>{toolLabel(tool.name)}</span>
-                  {tool.available ? (
-                    <small>
-                      {running
-                        ? `${running} running`
-                        : waiting
-                          ? `${waiting} waiting`
-                          : "Installed"}
-                    </small>
-                  ) : (
-                    <small className="missing">
-                      <Icon name="alert" size={12} /> Not installed
-                    </small>
-                  )}
-                </div>
-                {limits && <LimitGlance agent={limits} onOpen={onUsage} />}
+              <div
+                className="agent-row"
+                key={tool.name}
+                title={tool.available ? tool.path : undefined}
+              >
+                <AgentMark tool={tool.name} dot />
+                <span>{toolLabel(tool.name)}</span>
+                {!tool.available ? (
+                  <small className="missing">
+                    <Icon name="alert" size={12} /> Not installed
+                  </small>
+                ) : alert ? (
+                  // Near or at a plan limit: that matters more than idle.
+                  <button
+                    className={`agent-limit ${alert.level}`}
+                    aria-label={`${toolLabel(tool.name)}: ${alert.text}. Open usage limits`}
+                    title="Usage"
+                    onClick={onUsage}
+                  >
+                    {alert.text}
+                  </button>
+                ) : (
+                  <small>
+                    {running
+                      ? `${running} running`
+                      : waiting
+                        ? `${waiting} waiting`
+                        : "Available"}
+                  </small>
+                )}
               </div>
             );
           })}

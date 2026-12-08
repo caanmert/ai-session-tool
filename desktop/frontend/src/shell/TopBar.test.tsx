@@ -50,6 +50,15 @@ test("the top bar sums up each agent's tightest limit and opens Usage", async ()
   expect(onUsage).toHaveBeenCalledOnce();
 });
 
+test("the top bar says how many conversations need you", async () => {
+  const onNeeds = vi.fn();
+  const { rerender } = render(bar({ needs: 0, onNeeds }));
+  expect(screen.queryByRole("button", { name: /need you/ })).toBeNull();
+  rerender(bar({ needs: 2, onNeeds }));
+  await userEvent.click(screen.getByRole("button", { name: "2 need you" }));
+  expect(onNeeds).toHaveBeenCalledOnce();
+});
+
 test("without usage data, the top bar still offers Usage and Settings", async () => {
   const onSettings = vi.fn();
   render(bar({ onSettings, page: "settings" }));

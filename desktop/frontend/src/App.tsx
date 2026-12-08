@@ -1098,6 +1098,15 @@ export default function App() {
           setActiveChat("");
           setPage("settings");
         }}
+        needs={
+          chats.filter(
+            (chat) => chat.status === "waiting" || chat.status === "error",
+          ).length
+        }
+        onNeeds={() => {
+          setActiveChat("");
+          setPage("board");
+        }}
       />
       <Sidebar
         view={otherPage ? page : activeChat ? "chat" : "history"}

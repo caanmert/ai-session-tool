@@ -1327,8 +1327,10 @@ try {
     return {
       body: document.body.scrollWidth > innerWidth,
       page: usage.scrollWidth > usage.clientWidth,
+      // Only an agent near or at a limit says so in the sidebar: Claude
+      // Code at 88% of its week.
       glance:
-        glance.length !== 2 ||
+        glance.length !== 1 ||
         glance.some((g) => g.scrollWidth > g.clientWidth),
     };
   });
@@ -1866,7 +1868,7 @@ try {
   );
   if (!approvalFits) throw Error("Approval composer overflow");
   // The board shows the same request and stays inside the minimum window.
-  await page.getByRole("button", { name: /^Agents board/ }).click();
+  await page.getByRole("button", { name: /^Board/ }).click();
   const board = page.getByRole("region", { name: "Agents board" });
   await board.getByText("Needs approval").waitFor();
   await checkContrast();

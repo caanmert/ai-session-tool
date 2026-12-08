@@ -153,15 +153,17 @@ test("the sidebar sums up each agent and opens the page", async () => {
       onCloseChat={vi.fn()}
     />,
   );
+  // An agent near or at a limit says so in its row, in place of
+  // "Available".
   const claudeGlance = screen.getByRole("button", {
-    name: "Claude Code: Session 59%, Week 88%. Open usage limits",
+    name: "Claude Code: Week 88%. Open usage limits",
   });
-  expect(within(claudeGlance).getByText(/Week 88%/)).toHaveClass("warning");
+  expect(claudeGlance).toHaveClass("warning");
   expect(
     screen.getByRole("button", {
       name: /^Codex: Limit reached · resets .+\. Open usage limits$/,
     }),
-  ).toBeVisible();
+  ).toHaveClass("reached");
   await userEvent.click(claudeGlance);
   expect(open).toHaveBeenCalledTimes(1);
 });
