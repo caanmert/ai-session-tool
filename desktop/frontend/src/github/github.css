@@ -15,6 +15,11 @@
 .gh-toolbar select {
   max-width: 220px;
 }
+/* The filter gives way first, so the toolbar stays on one row. */
+.gh-toolbar .history-filter {
+  flex: 1 1 140px;
+  min-width: 140px;
+}
 .gh-toolbar .button svg {
   color: var(--muted);
 }
@@ -30,10 +35,24 @@
   background: var(--surface);
 }
 .gh-list li {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
   padding: 12px 14px;
+  transition: background-color var(--motion) var(--ease-out);
+}
+.gh-list li:first-child {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+.gh-list li:last-child {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+.gh-list li:only-child {
+  border-radius: var(--radius-card);
+}
+.gh-list li:not(.gh-empty):hover {
+  background: var(--surface-hover);
 }
 .gh-list li + li {
   border-top: 1px solid var(--border-subtle);
@@ -96,11 +115,32 @@
   border-radius: 50%;
   background: var(--warning);
 }
+/* Row actions sit above the row's click area, and show on hover, focus or
+   selection so the list reads as titles first. */
 .gh-actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: 4px;
+  opacity: 0;
+  transition: opacity var(--motion) var(--ease-out);
+}
+.gh-list li:hover .gh-actions,
+.gh-list li:focus-within .gh-actions,
+.gh-list li.selected .gh-actions {
+  opacity: 1;
+}
+.gh-actions .button {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: var(--text-sm);
+}
+@media (hover: none) {
+  .gh-actions {
+    opacity: 1;
+  }
 }
 .gh-empty {
   justify-content: center;
@@ -170,7 +210,7 @@
 }
 .gh-split.with-detail,
 .gh-split:has(.gh-detail-hint) {
-  grid-template-columns: minmax(320px, 42%) minmax(0, 1fr);
+  grid-template-columns: minmax(300px, 42%) minmax(0, 1fr);
 }
 .gh-title {
   display: block;
@@ -184,11 +224,23 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
-.gh-title:hover {
-  text-decoration: underline;
+/* The whole row selects; the title button stretches over it. */
+.gh-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
-.gh-list li.selected {
-  background: var(--surface-hover);
+.gh-title:focus-visible {
+  outline: none;
+}
+.gh-list li:has(.gh-title:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.gh-list li.selected,
+.gh-list li.selected:hover {
+  background: var(--selected);
 }
 .gh-label i {
   width: 8px;
@@ -329,15 +381,21 @@
 .gh-comment-meta strong {
   color: var(--text);
 }
+/* Narrow windows keep the list and the item side by side, the list
+   narrower, rather than putting the item below a long list. */
 @media (max-width: 1150px) {
   .gh-split.with-detail,
   .gh-split:has(.gh-detail-hint) {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(230px, 38%) minmax(0, 1fr);
   }
-  .gh-detail-hint {
+  .gh-list li {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .gh-number {
+    min-width: 34px;
+  }
+  .gh-actions .button {
     display: none;
-  }
-  .gh-detail {
-    position: static;
   }
 }
