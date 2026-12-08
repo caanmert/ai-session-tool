@@ -253,7 +253,9 @@ describe("desktop workflows", () => {
     await screen.findByRole("heading", { name: "Document installation" });
     await userEvent.click(screen.getByRole("button", { name: "Pinned 1" }));
     const list = screen.getByRole("region", { name: "Conversations" });
-    expect(within(list).getAllByRole("button")).toHaveLength(1);
+    // The conversation rows, not the Clear filters button beside the count.
+    const rows = () => list.querySelectorAll(".session-row");
+    expect(rows()).toHaveLength(1);
     await userEvent.click(
       within(screen.getByLabelText("Filter by agent")).getByRole("button", {
         name: "Codex",
@@ -263,9 +265,9 @@ describe("desktop workflows", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Show all conversations" }),
     );
-    expect(within(list).getAllByRole("button")).toHaveLength(2);
+    expect(rows()).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Live 1" }));
-    expect(within(list).getAllByRole("button")).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
     await userEvent.type(
       screen.getByRole("textbox", { name: "Search sessions" }),
       "webhook",

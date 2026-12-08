@@ -1444,7 +1444,7 @@ try {
     historyOverflow.rowsHeight < 100
   )
     throw Error(`History layout overflow: ${JSON.stringify(historyOverflow)}`);
-  await page.getByRole("button", { name: "All conversations 3" }).click();
+  await page.getByRole("button", { name: "All 3" }).click();
   await page
     .getByRole("combobox", { name: "Sort conversations" })
     .selectOption("recent");

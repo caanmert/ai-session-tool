@@ -14,7 +14,7 @@ import IssuesPage from "./github/IssuesPage";
 import UsagePage from "./usage/UsagePage";
 import { useUsageLimits } from "./usage/limits";
 import { isBoolean, isStringList, useStored } from "./ui/stored";
-import { basename } from "./ui/format";
+import { basename, plural } from "./ui/format";
 import {
   HistoryBrowser,
   HistoryFilters,
@@ -56,6 +56,20 @@ function boardSummary(chats: ChatState[]) {
     ...(queued ? [`${queued} queued`] : []),
     `${chats.length} open`,
   ].join(" · ");
+}
+
+/** "128 conversations from Claude Code and Codex, across 9 projects". */
+function historySummary(snapshot?: Snapshot) {
+  if (!snapshot) return "Every conversation, from every agent and project.";
+  const sessions = snapshot.sessions;
+  const agents = [...new Set(sessions.map((s) => s.tool))]
+    .sort()
+    .map((tool) => toolLabel(tool));
+  const projects = new Set(sessions.map((s) => s.project || s.cwd)).size;
+  if (!sessions.length) return "Conversations from your agents appear here.";
+  return `${plural(sessions.length, "conversation")}${
+    agents.length ? ` from ${agents.join(" and ")}` : ""
+  }, across ${plural(projects, "project")}`;
 }
 
 type AgentChoice = ToolName | "both" | "pipeline";
@@ -1167,7 +1181,7 @@ export default function App() {
                           ? "Terminal runs"
                           : project
                             ? currentProject?.name || basename(project)
-                            : "Your conversations"}
+                            : "History"}
               </h1>
               <p title={project}>
                 {page === "settings"
@@ -1181,8 +1195,7 @@ export default function App() {
                         : showRuns
                           ? project ||
                             "Runs started with ais run in the terminal. Watch them and review their changes."
-                          : project ||
-                            "Every conversation. Every project. One place to pick up where you left off."}
+                          : project || historySummary(snapshot)}
               </p>
             </div>
             {page === "board" && (
