@@ -106,11 +106,13 @@ export default function TopBar({
         {!!needs && onNeeds && (
           <button
             className="need-pill"
-            title="Conversations waiting for you. Open the board"
+            aria-label={`${needs} need you`}
+            title={`${needs} need you. Open the board`}
             onClick={onNeeds}
           >
             <Icon name="alert" size={12} />
-            {needs} need you
+            {needs}
+            <span className="need-words"> need you</span>
           </button>
         )}
         <button

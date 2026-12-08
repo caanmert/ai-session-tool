@@ -1162,7 +1162,7 @@ export default function ChatWorkspace({
                   {fill.level === "full"
                     ? `, and ${toolLabel(state.tool)} will soon lose earlier work from it.`
                     : "."}{" "}
-                  Compact it, or continue in a new conversation.
+                  Compact it or start fresh.
                 </span>
                 <span className="note-actions">
                   <button
@@ -1182,9 +1182,10 @@ export default function ChatWorkspace({
                       contextBlocked ||
                       `Open a new ${toolLabel(state.tool)} conversation with a summary of this one to edit and send`
                     }
+                    aria-label="Continue in a new conversation"
                     onClick={() => void perform(continueFresh)}
                   >
-                    Continue in a new conversation
+                    New conversation
                   </button>
                   <button
                     type="button"
