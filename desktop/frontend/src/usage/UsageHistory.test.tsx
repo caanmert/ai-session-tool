@@ -58,9 +58,11 @@ test("shows the week by day, project and agent, and switches to 30 days", async 
   expect(backend.UsageHistory).toHaveBeenCalledWith(7);
   const bars = document.querySelectorAll(".usage-bar");
   expect(bars).toHaveLength(7);
-  // The busiest day fills the chart; a day without turns draws no bar.
+  // The busiest day fills the chart; a day without turns draws only a
+  // baseline mark.
   expect((bars[6].firstChild as HTMLElement).style.height).toBe("100%");
-  expect((bars[0].firstChild as HTMLElement).style.height).toBe("0px");
+  expect((bars[0].firstChild as HTMLElement).style.height).toBe("");
+  expect(bars[0]).toHaveClass("empty");
   // Hovering a day reads it out.
   fireEvent.mouseEnter(bars[5]);
   expect(screen.getByText("Tue, Nov 17")).toBeVisible();

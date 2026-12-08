@@ -145,11 +145,24 @@
   font-weight: 600;
 }
 .usage-chart {
+  position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  height: 120px;
+  gap: 4px;
+  height: 128px;
+  padding-top: 18px;
   border-bottom: 1px solid var(--border);
+  /* A faint line at the busiest day, labelled with its time. */
+  background: linear-gradient(var(--border-subtle), var(--border-subtle)) 0
+    18px / 100% 1px no-repeat;
+}
+.usage-peak {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .usage-bar {
   flex: 1;
@@ -157,24 +170,55 @@
   align-items: flex-end;
   height: 100%;
   min-width: 0;
-}
-.usage-bar:hover {
-  background: var(--surface-hover);
+  border-radius: 4px 4px 0 0;
 }
 .usage-bar i {
   display: block;
   width: 100%;
-  max-width: 28px;
+  max-width: 36px;
   margin: 0 auto;
-  border-radius: 4px 4px 0 0;
-  background: var(--accent);
+  border-radius: 4px 4px 1px 1px;
+  background: color-mix(in srgb, var(--text) 78%, transparent);
+  transition:
+    background-color var(--motion) var(--ease-out),
+    height var(--motion-slow, 240ms) var(--ease-out);
+}
+/* A day without turns still shows where it is. */
+.usage-bar.empty i {
+  height: 2px;
+  background: var(--border-strong);
+}
+.usage-chart.focusing .usage-bar:not(.hovered) i {
+  background: color-mix(in srgb, var(--text) 28%, transparent);
+}
+.usage-chart.focusing .usage-bar.empty:not(.hovered) i {
+  background: var(--border);
+}
+.usage-bar.hovered i {
+  background: var(--text);
 }
 .usage-axis {
   display: flex;
-  justify-content: space-between;
-  margin-top: -6px;
+  gap: 4px;
+  margin-top: -8px;
   font-size: var(--text-sm);
   color: var(--muted);
+}
+.usage-axis span {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+  text-align: center;
+  white-space: nowrap;
+}
+.usage-axis span.hovered {
+  color: var(--text);
+  font-weight: 550;
+}
+@media (prefers-reduced-motion: reduce) {
+  .usage-bar i {
+    transition: none;
+  }
 }
 .usage-tables {
   display: grid;

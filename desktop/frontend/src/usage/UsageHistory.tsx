@@ -131,30 +131,56 @@ export default function UsageHistorySection() {
             {totalsLine(focusDay || shown.total)}
           </p>
           <div
-            className="usage-chart"
+            className={`usage-chart ${focusDay ? "focusing" : ""}`}
             role="img"
             aria-label={`Time worked per day over the last ${days} days. The tables below list the figures.`}
             onMouseLeave={() => setHovered(undefined)}
           >
+            <span className="usage-peak" aria-hidden="true">
+              {duration(peak)}
+            </span>
             {shown.days.map((day, i) => (
               <span
                 key={day.day}
-                className="usage-bar"
+                className={`usage-bar ${hovered === i ? "hovered" : ""} ${
+                  day.ms ? "" : "empty"
+                }`}
                 onMouseEnter={() => setHovered(i)}
               >
                 <i
                   style={{
                     height: day.ms
-                      ? `${Math.max(2, (day.ms / peak) * 100)}%`
-                      : 0,
+                      ? `${Math.max(3, (day.ms / peak) * 100)}%`
+                      : undefined,
                   }}
                 />
               </span>
             ))}
           </div>
           <div className="usage-axis" aria-hidden="true">
-            <span>{dayLabel(shown.days[0].day, false)}</span>
-            <span>Today</span>
+            {shown.days.map((day, i) => {
+              const fromEnd = shown.days.length - 1 - i;
+              // Every day for a week; for a month, today and every 7th day.
+              const label =
+                fromEnd === 0
+                  ? "Today"
+                  : days === 7
+                    ? new Date(`${day.day}T12:00:00`).toLocaleDateString(
+                        "en-US",
+                        { weekday: "short" },
+                      )
+                    : fromEnd % 7 === 0
+                      ? dayLabel(day.day, false)
+                      : "";
+              return (
+                <span
+                  key={day.day}
+                  className={hovered === i ? "hovered" : undefined}
+                >
+                  {label}
+                </span>
+              );
+            })}
           </div>
           <div className="usage-tables">
             <Breakdown
