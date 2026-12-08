@@ -382,6 +382,9 @@
   font-size: var(--text-sm);
   color: var(--muted);
 }
+.copies-summary .text-button {
+  margin: 0;
+}
 .copies-list .copy-title {
   justify-self: start;
   max-width: 100%;
