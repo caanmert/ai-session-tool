@@ -3,25 +3,19 @@
   flex: 1;
   min-height: 0;
   flex-direction: column;
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--text);
-  background: var(--surface);
 }
 .runs-toolbar {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 24px 16px;
-  flex-wrap: wrap;
-}
-.runs-toolbar label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+  padding: 0 28px 14px;
 }
 .runs-toolbar select {
+  min-width: 0;
   max-width: 280px;
+  height: 32px;
 }
 .runs-workspace select,
 .run-dialog select {
@@ -37,13 +31,21 @@
   font: inherit;
 }
 .runs-refresh-note {
+  min-width: 0;
   margin-right: auto;
+  overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runs-refresh-note code,
+.run-scope code {
+  font-family: var(--font-mono);
 }
 .runs-grid {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   border-top: 1px solid var(--border);
@@ -51,44 +53,27 @@
 .runs-list {
   overflow: auto;
   border-right: 1px solid var(--border);
-  background: var(--surface-soft);
 }
 .runs-heading {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 16px;
+  height: 44px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--border);
-}
-.runs-list > button {
-  display: block;
-  width: 100%;
-  padding: 16px;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-left: 3px solid transparent;
-  text-align: left;
-  background: none;
-  color: inherit;
-}
-.runs-list > button.selected {
-  border-left-color: var(--selected-border);
-  background: var(--selected);
-}
-.runs-list strong,
-.runs-list span,
-.runs-list time,
-.runs-list small {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.runs-list span,
-.runs-list time,
-.runs-list small {
   color: var(--muted);
-  font-size: 12px;
-  margin-top: 6px;
+  font-size: var(--text-xs, 11px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.runs-heading span {
+  font-variant-numeric: tabular-nums;
+}
+.runs-list .row-bottom .branch-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .runs-detail {
   display: flex;
@@ -98,115 +83,164 @@
 }
 .run-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   justify-content: space-between;
-  padding: 16px 20px 10px;
+  padding: 16px 24px 14px;
 }
 .run-heading > div {
   min-width: 0;
 }
+.run-kicker {
+  margin: 0 0 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .run-heading h2 {
-  font-size: 17px;
   margin: 0;
+  font-size: 17px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
-.run-heading p {
-  margin-top: 5px;
-  font-size: 12px;
-  color: var(--muted);
+.run-scope {
+  margin: 4px 0 0;
   overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.run-scope {
-  padding: 0 20px 12px;
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.5;
-}
+/* Task cards wrap instead of scrolling sideways. */
 .run-tasks {
-  display: flex;
-  gap: 8px;
-  padding: 0 20px 12px;
-  overflow-x: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  max-height: 40vh;
+  padding: 0 24px 14px;
+  overflow-y: auto;
   flex-shrink: 0;
 }
-.run-tasks > button {
-  width: 220px;
-  flex-shrink: 0;
+.run-task {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 11px 12px;
   border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface-soft);
+  border-radius: var(--radius-card);
+  background: var(--surface);
   color: inherit;
   text-align: left;
-  padding: 10px 12px;
+  transition:
+    border-color var(--motion) var(--ease-out),
+    box-shadow var(--motion) var(--ease-out);
 }
-.run-tasks > button.selected {
-  background: var(--selected);
-  border-color: var(--selected-border);
+.run-task:hover {
+  border-color: var(--border-strong);
 }
-.run-tasks strong,
-.run-tasks .task-prompt,
-.run-tasks small {
-  display: block;
-  margin-top: 6px;
+.run-task.flagged {
+  border-color: var(--warning-border);
 }
-.run-tasks .task-prompt {
-  font-size: 13px;
+.run-task.selected {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+.run-task-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.run-task-top strong {
+  min-width: 0;
   overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.run-tasks small {
-  font-size: 12px;
-  color: var(--muted);
-}
-.run-tasks em {
-  display: inline-block;
-  margin-top: 6px;
-  margin-right: 6px;
+.run-task-top .chip {
+  height: 22px;
+  padding: 0 8px;
   font-size: 11px;
-  font-style: normal;
-  background: var(--warning-soft);
+}
+.run-task .task-prompt {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 550;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.run-task-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.run-task-foot small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.run-task-foot em {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--warning-text);
-  border-radius: 4px;
-  padding: 3px 5px;
+  font-size: var(--text-sm);
+  font-style: normal;
+  font-weight: 500;
 }
-.run-state {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.run-state.running {
-  color: var(--success-text);
-}
-.run-state.exited {
-  color: var(--accent-text);
+.run-task-foot em svg {
+  color: var(--warning);
 }
 .run-task-meta {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 0 20px 12px;
+  gap: 6px;
+  padding: 10px 24px 12px;
+  border-top: 1px solid var(--border-subtle);
   min-width: 0;
 }
-.run-task-meta span {
+.run-task-path {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: var(--muted);
+}
+.run-task-path > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 12px;
-  white-space: nowrap;
+  font-size: var(--text-sm);
   text-overflow: ellipsis;
-  overflow: hidden;
+  white-space: nowrap;
+}
+.run-task-path .button {
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: var(--text-sm);
 }
 .run-task-meta small {
-  font-size: 11px;
+  font-size: var(--text-sm);
   color: var(--muted);
   line-height: 1.5;
 }
 .run-review-grid {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-columns: 200px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   border-top: 1px solid var(--border);
@@ -214,25 +248,34 @@
 .run-files {
   min-height: 0;
   overflow: auto;
+  padding: 6px;
   border-right: 1px solid var(--border);
-  background: var(--surface-soft);
 }
 .run-files button {
   display: flex;
   gap: 8px;
   width: 100%;
-  padding: 11px 12px;
-  font-size: 12px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-size: var(--text-sm);
   text-align: left;
   overflow-wrap: anywhere;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  color: inherit;
-  background: none;
+}
+.run-files button:hover {
+  background: var(--surface-hover);
 }
 .run-files button.selected {
   background: var(--selected);
   font-weight: 600;
+}
+.run-files button span {
+  flex-shrink: 0;
+  width: 12px;
+  color: var(--muted);
+  font-family: var(--font-mono);
 }
 .run-patch {
   display: flex;
@@ -242,8 +285,8 @@
 }
 .runs-warning {
   margin: 0;
-  padding: 10px 20px;
-  font-size: 12px;
+  padding: 10px 24px;
+  font-size: var(--text-sm);
   line-height: 1.6;
   color: var(--warning-text);
   background: var(--warning-soft);
@@ -252,15 +295,18 @@
 }
 .runs-empty {
   padding: 24px 20px;
-  line-height: 1.8;
+  line-height: 1.7;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .runs-empty h2,
 .runs-empty h3 {
-  font-size: 17px;
-  margin: 0 0 10px;
+  font-size: 15px;
+  margin: 0 0 6px;
   color: var(--text);
+}
+.runs-empty code {
+  font-family: var(--font-mono);
 }
 .runs-workspace .diff-viewer {
   display: flex;
@@ -420,38 +466,24 @@
 }
 @media (max-width: 1150px) {
   .runs-grid {
-    grid-template-columns: 160px minmax(0, 1fr);
+    grid-template-columns: 200px minmax(0, 1fr);
   }
   .run-review-grid {
-    grid-template-columns: 140px minmax(0, 1fr);
-  }
-  .runs-refresh-note {
-    display: none;
-  }
-  .runs-toolbar select {
-    max-width: 240px;
-  }
-  .run-tasks > button {
-    width: 185px;
-  }
-  .run-heading {
-    padding-top: 12px;
+    grid-template-columns: 150px minmax(0, 1fr);
   }
 }
 @media (max-height: 720px) {
-  .run-tasks .task-prompt {
-    max-width: 180px;
-  }
   .run-tasks {
-    padding-bottom: 8px;
+    max-height: 30vh;
   }
-  .run-scope {
-    padding-bottom: 8px;
+  /* The standing explanation gives way to the diff; a copy note still shows. */
+  .run-task-meta small:not(.copied) {
+    display: none;
   }
-}
-.workspace.has-runs > .workspace-header {
-  min-height: 94px;
-  padding: 18px 24px;
+  .run-heading {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
 }
 .nav-saved[aria-pressed="true"] {
   background: var(--selected);
@@ -459,22 +491,4 @@
 }
 .has-runs .live-tabs {
   display: none;
-}
-.run-task-path {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  min-width: 0;
-}
-.run-task-path > span {
-  flex: 1;
-  min-width: 0;
-}
-.run-task-path .button {
-  flex-shrink: 0;
-  padding: 6px 8px;
-  font-size: 11px;
-}
-.runs-refresh-note code {
-  font-family: var(--font-mono);
 }
