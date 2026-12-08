@@ -59,7 +59,7 @@ test("capacity cards show the limit closest to running out and open Usage limits
     />,
   );
   const limit = screen.getByRole("button", {
-    name: /^Claude Code: 88% of week · resets .+\. Open usage limits$/,
+    name: /^Claude Code: week 88% · resets .+\. Open usage limits$/,
   });
   expect(limit).toHaveClass("warning");
   expect(limit).toHaveAttribute("title", "Weekly · all models: 88% used");
@@ -97,7 +97,7 @@ test("a reached limit says so with its reset time", () => {
   );
   expect(
     screen.getByRole("button", {
-      name: /^Codex: Limit reached · resets .+\. Open usage limits$/,
+      name: /^Codex: limit reached · resets .+\. Open usage limits$/,
     }),
   ).toHaveClass("reached");
   // Before limits are read, nothing is shown for the other agent.

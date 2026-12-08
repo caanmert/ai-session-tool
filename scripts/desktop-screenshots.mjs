@@ -1879,7 +1879,7 @@ try {
   if (!approvalFits) throw Error("Approval composer overflow");
   // The board shows the same request and stays inside the minimum window.
   await page.getByRole("button", { name: /^Board/ }).click();
-  const board = page.getByRole("region", { name: "Agents board" });
+  const board = page.getByRole("region", { name: "Board" });
   await board.getByText("Needs approval").waitFor();
   await checkContrast();
   if (await page.evaluate(() => document.body.scrollWidth > innerWidth))
