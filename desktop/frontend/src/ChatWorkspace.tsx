@@ -100,6 +100,17 @@ type Props = {
   detailsHidden?: boolean;
   onDetailsHidden?: (hidden: boolean) => void;
 };
+/** A finding's priority and what it means: "P2 · Should fix". */
+function priorityLabel(priority: string) {
+  const meaning: Record<string, string> = {
+    P0: "Critical",
+    P1: "Must fix",
+    P2: "Should fix",
+    P3: "Nit",
+  };
+  return meaning[priority] ? `${priority} · ${meaning[priority]}` : priority;
+}
+
 export default function ChatWorkspace({
   chat,
   session,
@@ -628,6 +639,9 @@ export default function ChatWorkspace({
                 state.project.split("/").filter(Boolean).at(-1) ||
                 state.project}
               {state.copy && <> / {state.copy.branch} · copy</>}
+              {state.review && (
+                <> · snapshot {state.review.snapshot.hash.slice(0, 7)}</>
+              )}
             </p>
             <h2>{state.title || "New conversation"}</h2>
             <div className="chat-chips">
@@ -649,6 +663,15 @@ export default function ChatWorkspace({
               </span>
               {state.activeModel && !state.review && (
                 <span className="chat-meta">{state.activeModel}</span>
+              )}
+              {state.review && (
+                <span className="chat-meta">
+                  Second opinion on {toolLabel(other)}&apos;s changes ·{" "}
+                  {state.review.snapshot.files.length}{" "}
+                  {state.review.snapshot.files.length === 1 ? "file" : "files"}{" "}
+                  · read-only, no edits
+                  {state.activeModel && <> · {state.activeModel}</>}
+                </span>
               )}
               {state.schedule && (
                 <span
@@ -716,6 +739,23 @@ export default function ChatWorkspace({
               >
                 <Icon name="close" size={14} />
               </button>
+            )}
+            {state.review && (
+              <>
+                <button
+                  className="button secondary"
+                  aria-pressed={showDiff}
+                  onClick={() => setShowDiff((value) => !value)}
+                >
+                  {showDiff ? "Hide reviewed diff" : "View reviewed diff"}
+                </button>
+                <button
+                  className="button secondary"
+                  onClick={() => onSelect(state.review!.sourceId)}
+                >
+                  Original conversation
+                </button>
+              </>
             )}
             {!state.review && (
               <Popover
@@ -829,32 +869,6 @@ export default function ChatWorkspace({
             )}
           </div>
         )}
-        {state.review && (
-          <div className="review-banner">
-            <div>
-              <strong>Independent review by {toolLabel(state.tool)}</strong>
-              <span>
-                Snapshot {state.review.snapshot.hash.slice(0, 12)} ·{" "}
-                {state.review.snapshot.files.length}{" "}
-                {state.review.snapshot.files.length === 1 ? "file" : "files"} ·
-                Analysis only
-                {state.activeModel && <> · {state.activeModel}</>}
-              </span>
-            </div>
-            <button
-              className="text-button"
-              onClick={() => onSelect(state.review!.sourceId)}
-            >
-              Original conversation ↗
-            </button>
-            <button
-              className="text-button"
-              onClick={() => setShowDiff((value) => !value)}
-            >
-              {showDiff ? "Hide diff" : "View reviewed diff"}
-            </button>
-          </div>
-        )}
         {state.review && showDiff && (
           <DiffViewer
             snapshot={state.review.snapshot}
@@ -934,13 +948,12 @@ export default function ChatWorkspace({
           </ChangedFilesContext.Provider>
           {state.review?.complete && (
             <div className="review-findings">
-              <div className="eyebrow">REVIEW RESULTS</div>
-              <h3>
+              <p className="review-summary">{state.review.summary}</p>
+              <div className="eyebrow">
                 {state.review.findings.length
-                  ? `${state.review.findings.length} ${state.review.findings.length === 1 ? "finding" : "findings"} to consider`
+                  ? `${state.review.findings.length} ${state.review.findings.length === 1 ? "finding" : "findings"} · select the ones to send back`
                   : "No actionable findings reported"}
-              </h3>
-              <p>{state.review.summary}</p>
+              </div>
               {state.review.findings.map((finding) => (
                 <article
                   className={`review-finding ${finding.sent ? "sent" : ""} ${selected.includes(finding.id) ? "selected" : ""}`}
@@ -961,7 +974,7 @@ export default function ChatWorkspace({
                       }
                     />
                     <span className={`priority ${finding.priority}`}>
-                      {finding.priority}
+                      {priorityLabel(finding.priority)}
                     </span>
                     <strong>{finding.title}</strong>
                     {finding.sent && <small>Sent for fixes</small>}
@@ -983,30 +996,32 @@ export default function ChatWorkspace({
                 </article>
               ))}
               {!!state.review.findings.length && (
-                <button
-                  className="button primary review-send"
-                  data-empty={selected.length ? undefined : ""}
-                  disabled={!selected.length || working}
-                  onClick={() =>
-                    void perform(async () => {
-                      const source = await api.SendReviewFindings(
-                        state.id,
-                        selected,
-                      );
-                      setSelected([]);
-                      onSelect(source);
-                    })
-                  }
-                >
-                  {selected.length
-                    ? `Send ${selected.length} ${selected.length === 1 ? "finding" : "findings"} to ${toolLabel(other)}`
-                    : `Select findings to send to ${toolLabel(other)}`}
-                </button>
+                <div className="review-send-bar">
+                  <p>
+                    {toolLabel(other)} gets the selected findings as a request
+                    to investigate and fix. Nothing is patched automatically.
+                  </p>
+                  <button
+                    className="button primary review-send"
+                    data-empty={selected.length ? undefined : ""}
+                    disabled={!selected.length || working}
+                    onClick={() =>
+                      void perform(async () => {
+                        const source = await api.SendReviewFindings(
+                          state.id,
+                          selected,
+                        );
+                        setSelected([]);
+                        onSelect(source);
+                      })
+                    }
+                  >
+                    {selected.length
+                      ? `Send ${selected.length} ${selected.length === 1 ? "finding" : "findings"} to ${toolLabel(other)}`
+                      : `Select findings to send to ${toolLabel(other)}`}
+                  </button>
+                </div>
               )}
-              <p className="preview-note">
-                Findings are suggestions. Selected findings go back as a request
-                to investigate and fix; they do not apply a patch automatically.
-              </p>
             </div>
           )}
           {busy && (

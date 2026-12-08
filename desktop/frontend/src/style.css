@@ -1079,50 +1079,36 @@ h1 {
   margin: 0 14px;
   opacity: 0.6;
 }
-.review-banner {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 15px;
-  background: var(--surface-soft);
-  padding: 13px 24px;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-}
-.review-banner > div {
-  flex: 1;
-}
-.review-banner strong,
-.review-banner span {
-  display: block;
-}
-.review-banner span {
-  margin-top: 4px;
-  color: var(--muted);
-}
+/* A review's findings, as cards to choose from, and the bar that sends
+   the chosen ones back. */
 .review-findings {
-  padding: 22px 0;
-  border-top: 1px solid var(--border);
+  padding: 4px 0 0;
 }
-.review-findings h3 {
-  font-size: 19px;
-  margin: 10px 0;
+.review-summary {
+  margin-bottom: 18px;
+  font-size: var(--text-base);
+  line-height: 1.6;
 }
-.review-findings > p {
-  font-size: 13px;
-  line-height: 1.7;
+.review-findings .eyebrow {
+  margin-bottom: 10px;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
   color: var(--muted);
 }
 .review-finding {
-  padding: 14px 16px;
-  margin: 14px 0;
+  padding: 12px 14px;
+  margin: 0 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
 }
 .review-finding.selected {
-  border-color: var(--selected-border);
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
 }
 .review-finding.sent {
   background: var(--surface-soft);
@@ -1153,18 +1139,21 @@ h1 {
   opacity: 1;
 }
 .priority {
+  flex-shrink: 0;
   background: var(--warning-soft);
-  padding: 3px 5px;
-  border-radius: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
   color: var(--warning-text);
   font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .priority.P1 {
   background: var(--warning-soft);
   color: var(--danger-text);
 }
 .finding-location {
-  margin: 10px 0;
+  margin: 6px 0 6px 22px;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -1173,7 +1162,31 @@ h1 {
   overflow-wrap: anywhere;
 }
 .review-finding .markdown {
+  margin-left: 22px;
   font-size: 13px;
+  color: var(--muted);
+}
+.review-send-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 6px 18px var(--shadow-color);
+}
+.review-send-bar p {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.review-send-bar .button {
+  flex-shrink: 0;
 }
 .review-dialog {
   width: min(1000px, calc(100vw - 60px));
