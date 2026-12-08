@@ -242,9 +242,13 @@ select.quiet,
   padding: 0 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
-  background: var(--surface);
+  /* Colour only, so a dropdown keeps its arrow. */
+  background-color: var(--surface);
   color: var(--text);
   font-size: var(--text-md);
+}
+select.field {
+  padding-right: 28px;
 }
 
 .chip .elapsed {
