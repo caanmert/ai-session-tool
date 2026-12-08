@@ -624,8 +624,8 @@ describe("desktop workflows", () => {
   it("opens the command palette with ⌘K and jumps to a saved conversation without starting an agent", async () => {
     render(<App />);
     await screen.findByRole("heading", { name: "Retry webhook delivery" });
-    // Terminal runs opens from the Agents board.
-    await userEvent.click(screen.getByRole("button", { name: /Agents board/ }));
+    // Terminal runs opens from the Board.
+    await userEvent.click(screen.getByRole("button", { name: /^Board/ }));
     await userEvent.click(
       screen.getByRole("button", { name: "Terminal runs" }),
     );
@@ -654,7 +654,7 @@ describe("desktop workflows", () => {
     render(<App />);
     await screen.findByRole("heading", { name: "Retry webhook delivery" });
     await userEvent.click(
-      screen.getByRole("button", { name: /Search conversations, projects/ }),
+      screen.getByRole("button", { name: /Search or run a command/ }),
     );
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
@@ -1252,11 +1252,7 @@ describe("desktop workflows", () => {
     await waitFor(() =>
       expect(backend.UsageLimits).toHaveBeenCalledWith(false),
     );
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: "Claude Code: Session 40%. Open usage limits",
-      }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Usage" }));
     expect(
       screen.getByRole("heading", { name: "Usage", level: 1 }),
     ).toBeVisible();

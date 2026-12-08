@@ -63,6 +63,8 @@
   --focus-soft: #f9e5b7;
   --shadow-color: #15171a2e; /* dialogs and the details drawer */
   --overlay: #1a1c1f38; /* scrim behind dialogs and the drawer */
+  --scrollbar: #1a1c1f26;
+  --scrollbar-hover: #1a1c1f4d;
 
   /* Agent identity: Claude Code is a square dot, Codex a round one */
   --agent-claude: #d06a3f;
@@ -178,6 +180,8 @@
   --focus-soft: #4b4029;
   --shadow-color: #00000080;
   --overlay: #0000008c;
+  --scrollbar: #e8eaed29;
+  --scrollbar-hover: #e8eaed52;
 
   --agent-claude: #e8875f;
   --agent-claude-soft: #e8875f24;
