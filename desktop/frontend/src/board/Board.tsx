@@ -290,6 +290,7 @@ export default function Board({
   onOpenRun,
   usage,
   onUsage = () => {},
+  runTasks,
 }: {
   chats: ChatState[];
   tools: Tool[];
@@ -299,8 +300,11 @@ export default function Board({
   /** Each agent's plan limits, once read. */
   usage?: AgentUsage[];
   onUsage?: () => void;
+  /** Terminal run tasks, when the page reads them itself to count them. */
+  runTasks?: ReturnType<typeof useRunTasks>;
 }) {
-  const runs = useRunTasks(true);
+  const own = useRunTasks(!runTasks);
+  const runs = runTasks || own;
   // Parallel runs started in the app group their conversations by name.
   const runNames = [
     ...new Set(
@@ -384,9 +388,15 @@ export default function Board({
         <div className="capacity-row">
           {tools.map((tool) => {
             const mine = chats.filter((chat) => chat.tool === tool.name);
-            const working = mine.filter(
-              (c) => c.status === "running" || c.status === "stopping",
-            ).length;
+            const working =
+              mine.filter(
+                (c) => c.status === "running" || c.status === "stopping",
+              ).length +
+              runs.tasks.filter(
+                (task) =>
+                  task.run.tool === tool.name &&
+                  runTaskColumn(task.status) === "working",
+              ).length;
             const limits = tool.available
               ? usage?.find((agent) => agent.tool === tool.name)
               : undefined;

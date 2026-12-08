@@ -201,12 +201,17 @@ test("shows parallel-run tasks in the same columns, with process state and atten
     { run: run("ais-broken", "2026-11-14T10:00:00Z"), tasks: [], fail: true },
   ];
   const openRun = vi.fn();
+  const agents: Tool[] = [
+    { name: "claude", path: "/bin/claude", available: true },
+  ];
   render(
-    <Board tools={tools} chats={[]} onOpen={vi.fn()} onOpenRun={openRun} />,
+    <Board tools={agents} chats={[]} onOpen={vi.fn()} onOpenRun={openRun} />,
   );
   const needs = await screen.findByRole("article", {
     name: "Prompt task-1, terminal run task",
   });
+  // The agent strip counts running run tasks, like the Running column.
+  expect(screen.getByText("1 running")).toBeVisible();
   // Still running, and separately marked as wanting attention.
   expect(within(needs).getByText("Running")).toBeVisible();
   expect(within(needs).getByText("Agent alert")).toBeVisible();

@@ -100,6 +100,7 @@ function limitParts(agent: AgentUsage) {
 
 export default function Sidebar({
   view,
+  runNeeds = 0,
   snapshot,
   chats,
   activeChat,
@@ -121,6 +122,8 @@ export default function Sidebar({
   besideChat,
 }: {
   view: "history" | "runs" | "settings" | "board" | "github" | "usage" | "chat";
+  /** Terminal run tasks that want attention, counted on the Board item. */
+  runNeeds?: number;
   snapshot?: Snapshot;
   chats: ChatState[];
   activeChat: string;
@@ -146,7 +149,8 @@ export default function Sidebar({
   /** The conversation in the other pane. */
   besideChat?: string;
 }) {
-  const needsYou = chats.filter((chat) => chat.status === "waiting").length;
+  const needsYou =
+    chats.filter((chat) => chat.status === "waiting").length + runNeeds;
   // Three destinations. Usage and Settings sit in the top bar, Terminal runs
   // on the Board and Saved work on History, so the rest of the
   // sidebar is left to your open conversations.

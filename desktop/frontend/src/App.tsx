@@ -10,6 +10,11 @@ import { storeDraft } from "./useChatDraft";
 import { lastAgent, rememberAgent } from "./shell/lastAgent";
 import Settings, { SETTINGS_SECTIONS } from "./settings/Settings";
 import Board from "./board/Board";
+import {
+  runTaskColumn,
+  useRunTasks,
+  type BoardRunTask,
+} from "./board/runTasks";
 import IssuesPage from "./github/IssuesPage";
 import UsagePage from "./usage/UsagePage";
 import { useUsageLimits } from "./usage/limits";
@@ -45,16 +50,19 @@ import {
   onScheduleStarted,
 } from "./api";
 
-function boardSummary(chats: ChatState[]) {
-  if (!chats.length) return "Open conversations appear here, grouped by state.";
+function boardSummary(chats: ChatState[], tasks: BoardRunTask[]) {
+  if (!chats.length && !tasks.length)
+    return "Open conversations appear here, grouped by state.";
   const count = (...statuses: string[]) =>
     chats.filter((chat) => statuses.includes(chat.status)).length;
+  const runs = (column: string) =>
+    tasks.filter((task) => runTaskColumn(task.status) === column).length;
   const queued = chats.filter((chat) => chat.limits?.waiting).length;
   return [
-    `${count("waiting")} need you`,
-    `${count("running", "stopping")} running`,
+    `${count("waiting") + runs("needs")} need you`,
+    `${count("running", "stopping") + runs("working")} running`,
     ...(queued ? [`${queued} queued`] : []),
-    `${chats.length} open`,
+    `${chats.length + tasks.length} open`,
   ].join(" · ");
 }
 
@@ -189,6 +197,15 @@ export default function App() {
   const [page, setPage] = useState<
     "history" | "runs" | "settings" | "board" | "github" | "usage"
   >("history");
+  // Terminal run tasks on the board, read while it is open, so the page's
+  // counts match its columns.
+  const boardRuns = useRunTasks(page === "board");
+  // Terminal runs are read only while the board is open.
+  const runNeeds =
+    page === "board"
+      ? boardRuns.tasks.filter((task) => runTaskColumn(task.status) === "needs")
+          .length
+      : 0;
   // Layout choices, remembered on this Mac.
   const [rail, setRail] = useStored("ais:sidebar-rail:v1", false, isBoolean);
   const [folded, setFolded] = useStored<string[]>(
@@ -1107,7 +1124,7 @@ export default function App() {
         needs={
           chats.filter(
             (chat) => chat.status === "waiting" || chat.status === "error",
-          ).length
+          ).length + runNeeds
         }
         onNeeds={() => {
           setActiveChat("");
@@ -1116,6 +1133,7 @@ export default function App() {
       />
       <Sidebar
         view={otherPage ? page : activeChat ? "chat" : "history"}
+        runNeeds={runNeeds}
         snapshot={snapshot}
         chats={chats}
         activeChat={otherPage ? "" : activeChat}
@@ -1177,7 +1195,7 @@ export default function App() {
                     : page === "github"
                       ? "Open issues and pull requests on GitHub. Start a task from an issue."
                       : page === "board"
-                        ? boardSummary(chats)
+                        ? boardSummary(chats, boardRuns.tasks)
                         : showRuns
                           ? project ||
                             "Runs started with ais run in the terminal. Watch them and review their changes."
@@ -1345,6 +1363,7 @@ export default function App() {
               setPage("runs");
             }}
             usage={usage.overview?.agents}
+            runTasks={boardRuns}
             onUsage={() => setPage("usage")}
           />
         )}
