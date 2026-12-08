@@ -717,7 +717,7 @@ describe("desktop workflows", () => {
     );
     expect(document.documentElement.dataset.theme).toBe("dark");
     // Notifications are on by default and can be turned off.
-    const notify = within(settings).getByRole("checkbox", {
+    const notify = within(settings).getByRole("switch", {
       name: /Notify me when an agent needs me or finishes/,
     });
     expect(notify).toBeChecked();
@@ -725,7 +725,7 @@ describe("desktop workflows", () => {
     expect(notify).not.toBeChecked();
     expect(window.localStorage.getItem("ais:notifications:v1")).toBe("off");
     // The narrower choice depends on notifications being on.
-    const needsOnly = within(settings).getByRole("checkbox", {
+    const needsOnly = within(settings).getByRole("switch", {
       name: /Only when an agent needs me/,
     });
     expect(needsOnly).toBeDisabled();
