@@ -254,3 +254,94 @@ select.quiet,
 .chip .elapsed::before {
   content: "· ";
 }
+
+/* Checkboxes and switches, drawn in the theme's colours. */
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  /* Strong enough to find at a glance: 3:1 against the surface. */
+  border: 1.5px solid color-mix(in srgb, var(--muted) 75%, transparent);
+  border-radius: 4px;
+  background: var(--surface);
+  vertical-align: -3px;
+  cursor: pointer;
+  transition:
+    background-color var(--motion) var(--ease-out),
+    border-color var(--motion) var(--ease-out);
+}
+input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--text);
+}
+input[type="checkbox"]::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border: solid var(--on-brand);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform var(--motion) var(--ease-out);
+}
+input[type="checkbox"]:checked {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+input[type="checkbox"]:checked::after {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+input[type="checkbox"]:indeterminate {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+input[type="checkbox"]:indeterminate::after {
+  height: 0;
+  border-width: 0 0 2px;
+  transform: none;
+}
+input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* On/off settings: a switch. */
+input[type="checkbox"][role="switch"] {
+  place-content: center start;
+  width: 30px;
+  height: 18px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+input[type="checkbox"][role="switch"]:hover:not(:disabled) {
+  background: var(--muted);
+}
+input[type="checkbox"][role="switch"]::after {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transform: none;
+}
+input[type="checkbox"][role="switch"]:checked {
+  background: var(--brand);
+}
+input[type="checkbox"][role="switch"]:checked::after {
+  background: var(--on-brand);
+  transform: translateX(12px);
+}
+@media (prefers-reduced-motion: reduce) {
+  input[type="checkbox"],
+  input[type="checkbox"]::after {
+    transition: none;
+  }
+}

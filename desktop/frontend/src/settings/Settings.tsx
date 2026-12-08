@@ -105,6 +105,7 @@ export default function Settings({
             <label className="setting-check">
               <input
                 type="checkbox"
+                role="switch"
                 checked={notify}
                 onChange={(e) => {
                   setNotify(e.target.checked);
@@ -127,6 +128,7 @@ export default function Settings({
             <label className="setting-check nested">
               <input
                 type="checkbox"
+                role="switch"
                 checked={needsOnly}
                 disabled={!notify}
                 onChange={(e) => {

@@ -152,10 +152,16 @@
   cursor: pointer;
 }
 .setting-check input {
-  width: 16px;
-  height: 16px;
   margin-top: 2px;
-  accent-color: var(--brand);
+}
+/* A switch sits at the end of its row, like the other settings' controls. */
+.setting-check input[role="switch"] {
+  order: 2;
+  margin-left: auto;
+}
+.setting-check > span {
+  flex: 1;
+  min-width: 0;
 }
 .setting-check small {
   display: block;
@@ -296,7 +302,9 @@
 }
 
 .setting-check.nested {
-  margin: 10px 0 0 26px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
 }
 .setting-check input:disabled + span {
   color: var(--muted);
@@ -346,10 +354,7 @@
   padding-top: 2px;
 }
 .schedule-switch input {
-  width: 16px;
-  height: 16px;
   margin: 0;
-  accent-color: var(--brand);
 }
 .schedule-fields {
   display: grid;
