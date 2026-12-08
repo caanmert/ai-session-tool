@@ -67,7 +67,6 @@ export function HistoryFilters(props: HistoryProps) {
   const {
     sessions,
     loading,
-    hasFilters,
     historyView,
     busy,
     setQuery,
@@ -78,7 +77,6 @@ export function HistoryFilters(props: HistoryProps) {
     searchInput,
     refresh,
     query,
-    clearFilters,
     setTool,
     setHistoryView,
   } = props;
@@ -119,32 +117,6 @@ export function HistoryFilters(props: HistoryProps) {
             </button>
           )}
         </label>
-        <div className="tool-filter" aria-label="Filter by agent">
-          {["all", "codex", "claude"].map((value) => (
-            <button
-              key={value}
-              aria-pressed={tool === value}
-              className={tool === value ? "selected" : ""}
-              onClick={() => setTool(value)}
-            >
-              {value === "all"
-                ? "All agents"
-                : value === "claude"
-                  ? "Claude"
-                  : "Codex"}
-            </button>
-          ))}
-        </div>
-        <button
-          className={`icon-button refresh ${loading ? "spinning" : ""}`}
-          aria-label="Refresh sessions"
-          onClick={() => void refresh()}
-          disabled={loading || busy}
-        >
-          <Icon name="refresh" />
-        </button>
-      </div>
-      <div className="history-controls" hidden={hidden}>
         <div
           className="history-views"
           role="group"
@@ -153,7 +125,7 @@ export function HistoryFilters(props: HistoryProps) {
           {[
             {
               id: "all",
-              label: "All conversations",
+              label: "All",
               count: scopedSessions.length,
             },
             {
@@ -179,11 +151,30 @@ export function HistoryFilters(props: HistoryProps) {
             </button>
           ))}
         </div>
-        {hasFilters && (
-          <button className="history-reset" onClick={clearFilters}>
-            Clear filters
-          </button>
-        )}
+        <div className="tool-filter" aria-label="Filter by agent">
+          {["all", "codex", "claude"].map((value) => (
+            <button
+              key={value}
+              aria-pressed={tool === value}
+              className={tool === value ? "selected" : ""}
+              onClick={() => setTool(value)}
+            >
+              {value === "all"
+                ? "All agents"
+                : value === "claude"
+                  ? "Claude"
+                  : "Codex"}
+            </button>
+          ))}
+        </div>
+        <button
+          className={`icon-button refresh ${loading ? "spinning" : ""}`}
+          aria-label="Refresh sessions"
+          onClick={() => void refresh()}
+          disabled={loading || busy}
+        >
+          <Icon name="refresh" />
+        </button>
       </div>
     </>
   );
@@ -233,12 +224,19 @@ export function HistoryBrowser(props: HistoryProps) {
             </select>
           </label>
         </div>
-        <div className="history-list-status" role="status">
-          {loading
-            ? "Refreshing conversations…"
-            : searching
-              ? "Searching conversations…"
-              : `${sessions.length} ${sessions.length === 1 ? "conversation" : "conversations"}${hasFilters ? " matching your filters" : project ? " in this project" : " across your projects"}`}
+        <div className="history-list-status">
+          <span role="status">
+            {loading
+              ? "Refreshing conversations…"
+              : searching
+                ? "Searching conversations…"
+                : `${sessions.length} ${sessions.length === 1 ? "conversation" : "conversations"}${hasFilters ? " matching your filters" : project ? " in this project" : " across your projects"}`}
+          </span>
+          {hasFilters && (
+            <button className="history-reset" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
         </div>
         <div
           className="session-rows"
@@ -285,8 +283,11 @@ export function HistoryBrowser(props: HistoryProps) {
               aria-current={selected?.key === s.key ? "true" : undefined}
             >
               <div className="row-top">
-                <AgentMark tool={s.tool} small />
+                <AgentMark tool={s.tool} dot />
                 <span>{toolLabel(s.tool)}</span>
+                <span className="row-project">
+                  · {basename(s.project || s.cwd) || "Unknown project"}
+                </span>
                 <time title={new Date(s.updatedAt).toLocaleString()}>
                   {age(s.updatedAt)}
                 </time>
@@ -295,19 +296,15 @@ export function HistoryBrowser(props: HistoryProps) {
                 {s.pinned && <Icon name="pin" size={13} />}{" "}
                 {s.title || "Untitled conversation"}
               </strong>
-              <div className="row-project">
-                <Icon name="folder" size={13} />
-                {basename(s.project || s.cwd) || "Unknown project"}
+              <div className="row-bottom">
                 {s.gitBranch && (
                   <span className="branch-label" title={s.gitBranch}>
                     {s.gitBranch}
                   </span>
                 )}
-              </div>
-              <div className="row-bottom">
                 <span>
-                  {s.userTurns + s.assistantTurns} messages <span>·</span>{" "}
-                  {sessionTokens(s)} tokens
+                  {s.userTurns + s.assistantTurns} messages · {sessionTokens(s)}{" "}
+                  tokens
                 </span>
                 {s.live && (
                   <span className="live-label">
@@ -360,24 +357,14 @@ export function HistoryBrowser(props: HistoryProps) {
         {selected ? (
           <>
             <div className="conversation-header">
-              <div className="conversation-kicker">
-                <AgentMark tool={selected.tool} small />
-                <span>{toolLabel(selected.tool)}</span>
-                {selected.gitBranch && (
-                  <span className="conversation-branch">
-                    <Icon name="branch" size={13} />
-                    {selected.gitBranch}
-                  </span>
-                )}
-              </div>
-              <SessionTitle session={selected} onChange={annotate} />
-              <div className="conversation-actions">
-                <span className="conversation-path" title={selected.cwd}>
-                  <Icon name="folder" size={14} />
-                  {selected.cwd}
-                </span>
+              <div className="conversation-top">
+                <p className="conversation-kicker" title={selected.cwd}>
+                  {basename(selected.project || selected.cwd) ||
+                    "Unknown project"}
+                  {selected.gitBranch && <> / {selected.gitBranch}</>}
+                </p>
                 <button
-                  className="button accent"
+                  className="button primary"
                   disabled={busy || !canResume}
                   title={
                     canResume
@@ -391,7 +378,12 @@ export function HistoryBrowser(props: HistoryProps) {
                   <Icon name="arrow" size={15} />
                 </button>
               </div>
+              <SessionTitle session={selected} onChange={annotate} />
               <div className="session-facts">
+                <span className="session-agent">
+                  <AgentMark tool={selected.tool} dot />
+                  {toolLabel(selected.tool)}
+                </span>
                 <span>{plural(selected.userTurns, "prompt")}</span>
                 <span>
                   {plural(selected.assistantTurns, "reply", "replies")}
@@ -419,6 +411,10 @@ export function HistoryBrowser(props: HistoryProps) {
                 </div>
               ) : (
                 <>
+                  <p className="preview-note readonly">
+                    Read-only preview. Opening it here never starts a model
+                    turn.
+                  </p>
                   {preview.truncated && (
                     <p className="preview-note">
                       Showing a shortened preview of the latest messages. Open
@@ -439,11 +435,6 @@ export function HistoryBrowser(props: HistoryProps) {
                   />
                 </>
               )}
-            </div>
-            <div className="conversation-footer">
-              <span className="status-dot online" />
-              Saved on your machine{" "}
-              <span>Continue to interact live in the app</span>
             </div>
           </>
         ) : snapshot && !snapshot.tools.some((t) => t.available) ? (

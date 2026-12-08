@@ -259,31 +259,59 @@ h1 {
   line-height: 1.35;
   margin-top: 10px;
 }
+/* History's filters, in one row: the filter field, which conversations,
+   which agent, refresh. */
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  padding: 0 32px 24px;
+  gap: 8px 10px;
+  padding: 0 28px 14px;
 }
-.tool-filter {
-  display: flex;
+.toolbar .history-filter {
+  flex: 1 1 140px;
+  min-width: 140px;
+  max-width: 380px;
+}
+.tool-filter,
+.history-views {
+  display: inline-flex;
+  align-items: center;
   gap: 2px;
-  background: var(--surface-soft);
-  border-radius: 6px;
-  padding: 3px;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--surface-hover);
 }
-.tool-filter button {
-  padding: 6px 11px;
+.tool-filter button,
+.history-views button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 4px;
-  font-size: 12px;
-  color: var(--text);
-  background: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
 }
-.tool-filter button.selected {
-  background: var(--selected);
+.tool-filter button:hover,
+.history-views button:hover {
   color: var(--text);
-  box-shadow: 0 1px 3px var(--shadow-color);
+}
+.tool-filter button[aria-pressed="true"],
+.history-views button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 1px 2px var(--shadow-color);
+}
+:root[data-theme="dark"] .tool-filter button[aria-pressed="true"],
+:root[data-theme="dark"] .history-views button[aria-pressed="true"] {
+  background: var(--border-strong);
 }
 .refresh {
   width: 32px;
@@ -332,6 +360,7 @@ h1 {
   font-size: 12px;
 }
 .session-rows {
+  flex: 1;
   overflow: auto;
   min-height: 0;
 }
@@ -339,18 +368,16 @@ h1 {
   display: block;
   width: 100%;
   border: 0;
-  border-bottom: 1px solid var(--border);
-  border-left: 3px solid transparent;
+  border-bottom: 1px solid var(--border-subtle);
   background: transparent;
   text-align: left;
-  padding: 18px 18px 15px 17px;
+  padding: 10px 16px 11px;
 }
 .session-row:hover {
   background: var(--surface-hover);
 }
 .session-row.selected {
   background: var(--selected);
-  border-left-color: var(--selected-border);
 }
 .session-row:focus-visible {
   outline: 2px solid var(--focus);
@@ -366,49 +393,11 @@ h1 {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.history-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 32px 16px;
-}
-.history-controls[hidden] {
-  display: none;
-}
-.history-views {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.history-views button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font-size: 12px;
-}
-.history-views button:hover {
-  background: var(--surface-hover);
-}
-.history-views button[aria-pressed="true"] {
-  background: var(--selected);
-  color: var(--text);
-  border-color: var(--border);
-  font-weight: 600;
-}
 .filter-count {
-  font-size: 12px;
+  font-size: var(--text-sm);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--surface);
+  color: var(--muted);
 }
 .history-reset {
   border: 0;
@@ -421,6 +410,10 @@ h1 {
   max-width: 132px;
 }
 .history-list-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding: 9px 20px;
   border-bottom: 1px solid var(--border);
   font-size: 12px;
@@ -438,9 +431,11 @@ h1 {
   color: var(--text);
 }
 .row-top time {
+  flex-shrink: 0;
   margin-left: auto;
   font-size: 12px;
-  color: var(--text);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .agent-mark {
   display: inline-flex;
@@ -488,35 +483,27 @@ h1 {
 .session-title {
   display: block;
   font-weight: 550;
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: var(--text-md);
+  line-height: 1.45;
   color: var(--text);
-  letter-spacing: -0.2px;
-  margin-top: 9px;
+  margin-top: 3px;
   overflow-wrap: anywhere;
 }
 .session-title svg {
   color: var(--accent-text);
   margin-right: 2px;
 }
-.row-project {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 10px;
+.row-top .row-project {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
 }
 .branch-label {
   font-family: var(--font-mono);
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  padding: 2px 5px;
   font-size: 12px;
-  margin-left: auto;
-  max-width: 120px;
+  max-width: 45%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -524,13 +511,15 @@ h1 {
 .row-bottom {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
   color: var(--muted);
   font-size: 12px;
-  margin-top: 12px;
+  margin-top: 3px;
+  min-width: 0;
+  white-space: nowrap;
 }
-.row-bottom > span > span {
-  padding: 0 5px;
+.row-bottom > span:not(.branch-label) {
+  flex-shrink: 0;
 }
 .live-label {
   display: flex;
@@ -553,15 +542,33 @@ h1 {
   background: var(--surface);
 }
 .conversation-header {
-  padding: 25px 28px 19px;
+  padding: 16px 24px 14px;
   border-bottom: 1px solid var(--border);
 }
-.conversation-kicker {
+.conversation-top {
   display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
+  gap: 12px;
+}
+.conversation-top .button {
+  padding: 7px 11px;
+  font-size: var(--text-sm);
+}
+.conversation-kicker {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 12px;
+}
+.session-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
 }
 .conversation-branch {
   display: flex;
@@ -573,11 +580,11 @@ h1 {
   color: var(--muted);
 }
 .conversation h2 {
-  font-size: 22px;
-  font-weight: 550;
-  letter-spacing: -0.6px;
-  line-height: 1.4;
-  margin-top: 13px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  line-height: 1.35;
+  margin-top: 4px;
   overflow-wrap: anywhere;
 }
 .conversation-actions {
@@ -606,10 +613,10 @@ h1 {
 .session-facts {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   color: var(--muted);
   font-size: 12px;
-  margin-top: 18px;
+  margin-top: 8px;
   flex-wrap: wrap;
 }
 .session-facts > span + span {
@@ -1510,4 +1517,14 @@ h1 {
 }
 ::-webkit-scrollbar-thumb:hover {
   background-color: var(--scrollbar-hover);
+}
+
+/* A History preview says plainly that it is read-only. */
+.preview-note.readonly {
+  margin-bottom: 18px;
+  padding: 7px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-hover);
+  font-size: var(--text-sm);
+  color: var(--muted);
 }
