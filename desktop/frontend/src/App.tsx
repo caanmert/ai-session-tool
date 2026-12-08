@@ -49,7 +49,13 @@ function boardSummary(chats: ChatState[]) {
   if (!chats.length) return "Open conversations appear here, grouped by state.";
   const count = (...statuses: string[]) =>
     chats.filter((chat) => statuses.includes(chat.status)).length;
-  return `${count("running", "stopping")} running · ${count("waiting")} need you · ${chats.length} open`;
+  const queued = chats.filter((chat) => chat.limits?.waiting).length;
+  return [
+    `${count("waiting")} need you`,
+    `${count("running", "stopping")} running`,
+    ...(queued ? [`${queued} queued`] : []),
+    `${chats.length} open`,
+  ].join(" · ");
 }
 
 type AgentChoice = ToolName | "both" | "pipeline";
@@ -1156,7 +1162,7 @@ export default function App() {
                     : page === "github"
                       ? "Issues and pull requests"
                       : page === "board"
-                        ? "Agents board"
+                        ? "Board"
                         : showRuns
                           ? "Terminal runs"
                           : project

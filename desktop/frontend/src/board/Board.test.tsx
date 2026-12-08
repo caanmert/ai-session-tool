@@ -78,12 +78,19 @@ test("groups conversations by what they need, with Needs you first", () => {
   const headings = screen
     .getAllByRole("heading", { level: 2 })
     .map((h) => h.textContent);
-  expect(headings).toEqual(["Needs you0", "Running1", "Ready2"]);
+  expect(headings).toEqual(["Needs you0", "Running1", "Queued0", "Done2"]);
   // Empty columns stay in place so the layout does not jump.
   expect(screen.getByText("Nothing is waiting for you.")).toBeVisible();
   expect(screen.getByText("The agent exited (1).")).toBeVisible();
   expect(screen.getByText(/Stopped by you/)).toBeVisible();
-  expect(screen.getByText("1 running · 0 waiting · 2 open")).toBeVisible();
+  // Each agent in one line: what it is running, or that it is missing.
+  expect(screen.getByText("1 running")).toBeVisible();
+  // Each card says when it last changed.
+  expect(
+    screen
+      .getByRole("article", { name: "Task a, Codex" })
+      .querySelector("time"),
+  ).toBeTruthy();
   expect(screen.getByText("Not installed")).toBeVisible();
 });
 
@@ -207,7 +214,7 @@ test("shows parallel-run tasks in the same columns, with process state and atten
   const headings = screen
     .getAllByRole("heading", { level: 2 })
     .map((h) => h.textContent);
-  expect(headings).toEqual(["Needs you1", "Running1", "Ready2"]);
+  expect(headings).toEqual(["Needs you1", "Running1", "Queued0", "Done2"]);
   const done = screen.getByRole("article", {
     name: "Prompt task-3, terminal run task",
   });
@@ -250,9 +257,10 @@ test("tasks of a parallel run carry its name and can be shown on their own", asy
   const card = screen.getByRole("article", { name: "Task a, Codex" });
   expect(within(card).getByText("checkout-retries")).toBeVisible();
   expect(screen.getByRole("article", { name: "Task c, Codex" })).toBeVisible();
-  await userEvent.selectOptions(
-    screen.getByRole("combobox", { name: "Show" }),
-    "checkout-retries",
+  await userEvent.click(
+    within(screen.getByRole("group", { name: "Show" })).getByRole("button", {
+      name: "Run: checkout-retries",
+    }),
   );
   expect(screen.queryByRole("article", { name: "Task c, Codex" })).toBeNull();
   expect(screen.getAllByRole("article")).toHaveLength(2);
@@ -267,5 +275,63 @@ test("without runs there is no run filter", () => {
       onOpenRun={vi.fn()}
     />,
   );
-  expect(screen.queryByRole("combobox", { name: "Show" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Show" })).toBeNull();
+});
+
+test("shows one agent's work, and waiting parts of a run in Queued", async () => {
+  render(
+    <Board
+      chats={[
+        chat("a", { status: "running" }),
+        chat("b", { tool: "claude", status: "idle" }),
+        chat("q", {
+          status: "idle",
+          limits: { part: 2, agents: 1, waiting: "Do it" },
+          copy: {
+            project: "/work/checkout",
+            base: "abc",
+            branch: "ais/2",
+            worktree: "/data/copies/2/checkout",
+            run: "retries",
+          },
+        }),
+      ]}
+      tools={[
+        { name: "codex", path: "/bin/codex", available: true },
+        { name: "claude", path: "/bin/claude", available: true },
+      ]}
+      onOpen={vi.fn()}
+      onOpenRun={vi.fn()}
+    />,
+  );
+  const queued = screen.getByRole("region", { name: /Queued/ });
+  const part = within(queued).getByRole("article", { name: "Task q, Codex" });
+  expect(within(part).getByText("Waiting for a free agent")).toBeVisible();
+  expect(within(part).getByText("retries · 2")).toBeVisible();
+  const show = screen.getByRole("group", { name: "Show" });
+  expect(
+    within(show)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(["All", "Codex", "Claude Code", "Run: retries"]);
+  await userEvent.click(
+    within(show).getByRole("button", { name: "Claude Code" }),
+  );
+  expect(
+    within(show).getByRole("button", { name: "Claude Code" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(
+    screen.getByRole("article", { name: "Task b, Claude Code" }),
+  ).toBeVisible();
+});
+
+test("says how long ago, in a few characters", async () => {
+  const { since } = await import("./since");
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  expect(since("2026-12-08T11:59:40Z", now)).toBe("now");
+  expect(since("2026-12-08T11:54:00Z", now)).toBe("6m");
+  expect(since("2026-12-08T09:30:00Z", now)).toBe("2h");
+  expect(since("2026-12-05T12:00:00Z", now)).toBe("3d");
+  expect(since(undefined, now)).toBe("");
 });

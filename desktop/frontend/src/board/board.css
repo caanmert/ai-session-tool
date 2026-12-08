@@ -6,41 +6,77 @@
   padding: 6px 28px 24px;
   overflow-y: auto;
 }
+/* The agents, one compact line each, and what the board shows. */
+.board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+}
 .capacity-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-  margin-bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .capacity-card {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
+  border-radius: 999px;
   background: var(--surface);
-}
-.capacity-card > div {
-  flex: 1;
-  min-width: 0;
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 .capacity-card strong {
-  display: block;
-  font-size: var(--text-base);
   font-weight: 600;
 }
 .capacity-card small {
   font-size: var(--text-sm);
   color: var(--muted);
 }
+.board-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--surface-hover);
+}
+.board-tabs button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.board-tabs button:hover {
+  color: var(--text);
+}
+.board-tabs button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 1px 2px var(--shadow-color);
+}
+:root[data-theme="dark"] .board-tabs button[aria-pressed="true"] {
+  background: var(--border-strong);
+}
 /* The limit closest to running out; opens Usage limits. */
 .capacity-limit {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin-top: 6px;
+  gap: 7px;
+  margin-left: 2px;
   padding: 0;
   border: 0;
   background: none;
@@ -49,7 +85,7 @@
   text-align: left;
 }
 .capacity-limit .usage-meter {
-  flex: 0 0 72px;
+  flex: 0 0 36px;
   height: 4px;
 }
 .capacity-limit-text {
@@ -84,11 +120,13 @@
 .board-columns {
   display: grid;
   grid-auto-flow: column;
-  /* Three columns fit beside the sidebar at the 960px minimum window. */
-  grid-auto-columns: minmax(200px, 1fr);
-  gap: 14px;
+  /* Four columns fit beside the sidebar at the 960px minimum window. */
+  grid-auto-columns: minmax(150px, 1fr);
+  gap: 12px;
   align-items: start;
   overflow-x: auto;
+  /* Columns are as tall as their cards; only sideways can scroll. */
+  overflow-y: hidden;
   padding-bottom: 6px;
 }
 /* Long one-line text is cut short inside a card rather than widening it. */
@@ -117,7 +155,8 @@
 .board-columns h2.working svg {
   color: var(--success);
 }
-.board-columns h2.ready svg {
+.board-columns h2.ready svg,
+.board-columns h2.queued svg {
   color: var(--muted);
 }
 .board-empty {
@@ -130,7 +169,8 @@
 }
 .task-card {
   margin-bottom: 10px;
-  padding: 14px;
+  padding: 12px;
+  animation: motion-enter var(--motion) var(--ease-out);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -149,9 +189,18 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.task-card header > span:last-child {
+.task-card header > .task-agent {
+  min-width: 0;
+  overflow: hidden;
+}
+.task-project {
   overflow: hidden;
   text-overflow: ellipsis;
+  color: var(--muted);
+}
+.task-card header time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 .task-agent {
   display: inline-flex;
@@ -172,7 +221,7 @@
   border: 0;
   background: none;
   color: var(--text);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-weight: 600;
   line-height: 1.35;
   text-align: left;

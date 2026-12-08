@@ -1,7 +1,7 @@
 import { useState } from "react";
 import AgentMark from "../AgentMark";
 import Icon, { type IconName } from "../Icon";
-import { requestSummary } from "../chat/conversation";
+import { conversationStatus, requestSummary } from "../chat/conversation";
 import {
   runTaskColumn,
   runTaskState,
@@ -19,6 +19,7 @@ import {
 } from "../api";
 import { resetClock, tightest } from "../usage/limits";
 import RunSummary from "./RunSummary";
+import { since } from "./since";
 
 const projectName = (path: string) =>
   path.split("/").filter(Boolean).at(-1) || path;
@@ -51,8 +52,8 @@ function CapacityLimit({
         ? "week"
         : limit.label;
   const text = agent.blocked
-    ? `Limit reached${resets}`
-    : `${percent}% of ${what}${resets}`;
+    ? `limit reached${resets}`
+    : `${what} ${percent}%${resets}`;
   return (
     <button
       className={`capacity-limit ${level}`}
@@ -160,14 +161,6 @@ function InlineApproval({
   }
   return (
     <div className="board-approval">
-      <p className="attention">
-        <Icon name="alert" size={13} />
-        {approval.questions.length
-          ? "Has a question"
-          : approval.plan
-            ? "Plan to approve"
-            : "Needs approval"}
-      </p>
       <p className="board-approval-title">{approval.title}</p>
       {approval.plan && <p className="task-note">A plan is ready to review.</p>}
       {approval.detail && !approval.questions.length && !approval.plan && (
@@ -220,19 +213,29 @@ function TaskCard({
         <span className={`task-agent ${chat.tool}`}>
           <AgentMark tool={chat.tool} dot />
           {toolLabel(chat.tool)}
+          <span className="task-project" title={chat.project}>
+            · {projectName(chat.project)}
+          </span>
         </span>
-        <span title={chat.project}>{projectName(chat.project)}</span>
+        <time dateTime={chat.updatedAt} title={chat.updatedAt}>
+          {since(chat.updatedAt)}
+        </time>
       </header>
       <h3>
         <button onClick={open}>{title}</button>
       </h3>
+      <p className="task-chips">
+        <span className={`chip status ${chat.status}`}>
+          {conversationStatus(chat)}
+        </span>
+        {chat.copy?.run && (
+          <span className="chip outline" title="A part of this parallel run">
+            {chat.copy.run}
+            {chat.limits?.part ? ` · ${chat.limits.part}` : ""}
+          </span>
+        )}
+      </p>
       {chat.review && <p className="task-note">Independent review</p>}
-      {chat.copy?.run && (
-        <p className="task-run" title="A task of this parallel run">
-          <Icon name="branch" size={12} />
-          {chat.copy.run}
-        </p>
-      )}
       {chat.status === "waiting" &&
         (chat.approvals[0] ? (
           <InlineApproval
@@ -243,14 +246,19 @@ function TaskCard({
             onOpen={open}
           />
         ) : (
-          <p className="attention">
-            <Icon name="alert" size={13} /> Needs your input
-          </p>
+          <button className="button secondary" onClick={open}>
+            Reply in conversation
+          </button>
         ))}
-      {(chat.status === "running" || chat.status === "stopping") && (
+      {(chat.status === "running" || chat.status === "stopping") &&
+        chat.activeModel && (
+          <p className="task-note">
+            <code>{chat.activeModel}</code>
+          </p>
+        )}
+      {chat.limits?.waiting && (
         <p className="task-note">
-          {chat.status === "stopping" ? "Stopping…" : "Running…"}
-          {chat.activeModel && <code>{chat.activeModel}</code>}
+          {chat.limits.held || "Starts when another part of the run finishes."}
         </p>
       )}
       {chat.status === "error" && (
@@ -264,7 +272,7 @@ function TaskCard({
           Stopped by you. Edits and the conversation are kept.
         </p>
       )}
-      {chat.status === "idle" && (
+      {chat.status === "idle" && !chat.limits?.waiting && (
         <p className="task-note">Ready for your next message.</p>
       )}
     </article>
@@ -299,15 +307,26 @@ export default function Board({
       chats.flatMap((chat) => (chat.copy?.run ? [chat.copy.run] : [])),
     ),
   ].sort();
-  const [runFilter, setRunFilter] = useState("");
-  const showRun = runNames.includes(runFilter) ? runFilter : "";
+  // What the board shows: everything, one agent's work, or one run.
+  const [filter, setFilter] = useState("");
+  const [kind, value] = filter.split(":");
+  const showRun = kind === "run" && runNames.includes(value) ? value : "";
+  const showAgent =
+    kind === "agent" && tools.some((tool) => tool.name === value) ? value : "";
   const shown = showRun
     ? chats.filter((chat) => chat.copy?.run === showRun)
-    : chats;
+    : showAgent
+      ? chats.filter((chat) => chat.tool === showAgent)
+      : chats;
   const inColumn = (column: string) =>
     showRun
       ? []
-      : runs.tasks.filter((task) => runTaskColumn(task.status) === column);
+      : runs.tasks.filter(
+          (task) =>
+            runTaskColumn(task.status) === column &&
+            (!showAgent || task.run.tool === showAgent),
+        );
+  const queued = (chat: ChatState) => !!chat.limits?.waiting;
   const columns: Column[] = [
     {
       id: "needs",
@@ -328,35 +347,86 @@ export default function Board({
       runs: inColumn("working"),
     },
     {
+      id: "queued",
+      title: "Queued",
+      icon: "clock",
+      empty: "Parts of a run wait here for a free agent.",
+      chats: shown.filter(queued),
+      runs: [],
+    },
+    {
       id: "ready",
-      title: "Ready",
+      title: "Done",
       icon: "check",
       empty: "Finished and stopped conversations appear here.",
-      chats: shown.filter((c) =>
-        ["idle", "stopped", "error"].includes(c.status),
+      chats: shown.filter(
+        (c) => ["idle", "stopped", "error"].includes(c.status) && !queued(c),
       ),
       runs: inColumn("ready"),
     },
   ];
+  const tabs: [string, string][] = [
+    ["", "All"],
+    ...tools
+      .filter((tool) => tool.available)
+      .map((tool): [string, string] => [
+        `agent:${tool.name}`,
+        toolLabel(tool.name),
+      ]),
+    ...runNames.map((name): [string, string] => [
+      `run:${name}`,
+      `Run: ${name}`,
+    ]),
+  ];
   return (
-    <div className="board" role="region" aria-label="Agents board">
-      {runNames.length > 0 && (
-        <label className="board-filter">
-          <span>Show</span>
-          <select
-            className="field"
-            value={showRun}
-            onChange={(e) => setRunFilter(e.target.value)}
-          >
-            <option value="">All conversations</option>
-            {runNames.map((name) => (
-              <option key={name} value={name}>
-                Run: {name}
-              </option>
+    <div className="board" role="region" aria-label="Board">
+      <div className="board-bar">
+        <div className="capacity-row">
+          {tools.map((tool) => {
+            const mine = chats.filter((chat) => chat.tool === tool.name);
+            const working = mine.filter(
+              (c) => c.status === "running" || c.status === "stopping",
+            ).length;
+            const limits = tool.available
+              ? usage?.find((agent) => agent.tool === tool.name)
+              : undefined;
+            return (
+              <div className="capacity-card" key={tool.name}>
+                <AgentMark tool={tool.name} dot />
+                <strong>{toolLabel(tool.name)}</strong>
+                {tool.available ? (
+                  <small>{working} running</small>
+                ) : (
+                  <span className="capacity-state missing">
+                    <Icon name="alert" size={12} /> Not installed
+                  </span>
+                )}
+                {limits && <CapacityLimit agent={limits} onOpen={onUsage} />}
+              </div>
+            );
+          })}
+        </div>
+        {tabs.length > 2 && (
+          <div className="board-tabs" role="group" aria-label="Show">
+            {tabs.map(([id, label]) => (
+              <button
+                key={id || "all"}
+                type="button"
+                aria-pressed={
+                  (showRun
+                    ? `run:${showRun}`
+                    : showAgent
+                      ? `agent:${showAgent}`
+                      : "") === id
+                }
+                onClick={() => setFilter(id)}
+              >
+                {label}
+              </button>
             ))}
-          </select>
-        </label>
-      )}
+          </div>
+        )}
+      </div>
       {showRun && (
         <RunSummary
           run={showRun}
@@ -369,39 +439,6 @@ export default function Board({
           onOpen={onOpen}
         />
       )}
-      <div className="capacity-row">
-        {tools.map((tool) => {
-          const mine = chats.filter((chat) => chat.tool === tool.name);
-          const waiting = mine.filter((c) => c.status === "waiting").length;
-          const working = mine.filter(
-            (c) => c.status === "running" || c.status === "stopping",
-          ).length;
-          const limits = tool.available
-            ? usage?.find((agent) => agent.tool === tool.name)
-            : undefined;
-          return (
-            <div className="capacity-card" key={tool.name}>
-              <AgentMark tool={tool.name} />
-              <div>
-                <strong>{toolLabel(tool.name)}</strong>
-                <small>
-                  {working} running · {waiting} waiting · {mine.length} open
-                </small>
-                {limits && <CapacityLimit agent={limits} onOpen={onUsage} />}
-              </div>
-              {tool.available ? (
-                <span className="capacity-state found">
-                  <Icon name="check" size={12} /> Installed
-                </span>
-              ) : (
-                <span className="capacity-state missing">
-                  <Icon name="alert" size={12} /> Not installed
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
       {runs.error && (
         <p className="board-note" role="status">
           Some terminal runs could not be read: {runs.error}
