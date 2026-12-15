@@ -44,6 +44,7 @@ test("shows one page at a time, chosen from the side", async () => {
     "Saved prompts",
     "Scheduled tasks",
     "Work copies",
+    "Machines",
     "Keyboard shortcuts",
   ]);
   // General: look, notifications and your data.

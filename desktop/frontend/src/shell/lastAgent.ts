@@ -1,10 +1,14 @@
 import type { ToolName } from "../api";
+import { machineKey } from "../machine";
 
-const key = "ais:last-agent:v1";
+// Projects are folders on one machine, so each machine keeps its own.
+const key = () => machineKey("ais:last-agent:v1");
 
 function read(): Record<string, ToolName> {
   try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(key) || "{}");
+    const saved: unknown = JSON.parse(
+      window.localStorage.getItem(key()) || "{}",
+    );
     return saved && typeof saved === "object" && !Array.isArray(saved)
       ? (saved as Record<string, ToolName>)
       : {};
@@ -24,7 +28,7 @@ export function lastAgent(project: string): ToolName | undefined {
 export function rememberAgent(project: string, tool: ToolName) {
   try {
     window.localStorage.setItem(
-      key,
+      key(),
       JSON.stringify({ ...read(), [project]: tool }),
     );
   } catch {

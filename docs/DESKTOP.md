@@ -743,6 +743,58 @@ It checks task/file selection, refresh, missing worktrees, explicit stop
 confirmation, that the page starts no runs, and the minimum window size, without
 launching a provider or tmux. `AIS_SCREENSHOT_DIR` chooses an output directory.
 
+## Other machines
+
+The app can show another computer's Claude Code and Codex sessions, such as a
+Linux home server reached over Tailscale. For now another machine is
+**read-only**: you can list, search and preview its conversations; starting,
+continuing and changing work there comes later. This Mac needs no setup and stays
+the default.
+
+**Set up the machine once:**
+
+1. Install `ais` there: from a release archive (see [Usage](USAGE.md)), for
+   example into `~/.local/bin`, or with
+   `go install github.com/caanmert/ai-session-tool/cmd/ais@latest`, which puts it
+   in `~/go/bin`. Install the agents you use there and sign in to them on that
+   machine.
+2. Make sure `ssh <host>` works in Terminal on this Mac **without a password
+   prompt**: with a key, an SSH agent such as 1Password's, or Tailscale SSH. A
+   `Host` entry in `~/.ssh/config` gives it a short name:
+
+   ```sshconfig
+   Host homeserver
+     HostName homeserver.tailnet-name.ts.net
+     User me
+   ```
+
+3. Connect once from Terminal (`ssh homeserver`) and accept the host key. The
+   app never accepts an unknown or changed host key itself.
+4. On Linux with systemd, run `loginctl enable-linger` on the machine once.
+   Otherwise systemd can end your processes when you log out
+   (`KillUserProcesses=yes`), and agents working there stop with them.
+
+**Add it in the app:** Settings → Machines → **Add machine**. Enter the SSH host
+(what you type after `ssh`), optionally a name, and the path of `ais` there if it
+is not on its PATH or in `~/.local/bin`, `~/go/bin`, Homebrew's folders or
+`/usr/local/bin`. **Test connection** connects and reports the ais version and
+system it found. Then choose the machine at the top of the sidebar. A window
+shows one machine at a time; the switcher appears once there is another machine,
+and the app opens on the machine it showed last.
+
+The app runs the system `ssh` with `BatchMode=yes`, keep-alives every 15 seconds
+and connection sharing, so your `~/.ssh/config`, ProxyJump and SSH agent apply
+as in Terminal. On the machine it runs `ais serve --stdio`, which starts that
+user's `ais daemon` when needed; see [the daemon](USAGE.md#the-daemon-for-the-desktop-app-on-another-machine).
+This Mac keeps only the machine settings (`machines.json` in the ais data
+directory) and its own window state: drafts and layout are kept per machine.
+Everything else stays on the machine.
+
+When a machine can't be shown, the window says why, with the end of ssh's own
+message: the host could not be found or reached, it refused the login, its host
+key is unknown or changed, `ais` was not found there, or its ais needs updating
+(or this app does). **Try again** connects anew; **Back to This Mac** returns.
+
 ## Agent discovery and local data
 
 Finder does not load shell startup files. The app checks its inherited `PATH`
@@ -913,7 +965,9 @@ cross-provider review/fix workflow and parallel-run dashboard on macOS. Titles,
 pins and tags can be edited from the History preview; they are ais annotations
 shared with the CLI, and the agent's own transcript is not changed. The paperclip
 in the composer adds the paths of chosen files to your message; the agent opens
-them itself and nothing is uploaded. Image and binary attachments, full provider
+them itself and nothing is uploaded. Other machines can be browsed over SSH; working on them from the
+app is in progress ([#221](https://github.com/caanmert/ai-session-tool/issues/221)).
+Image and binary attachments, full provider
 slash-command
 parity, Windows/Linux support, and signed releases remain
 future work. The CLI retains its session-management and parallel-task workflows.

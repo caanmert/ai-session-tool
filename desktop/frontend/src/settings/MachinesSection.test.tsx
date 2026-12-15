@@ -1,0 +1,102 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { Backend } from "../api";
+import MachinesSection from "./MachinesSection";
+import { fakeDesktop } from "../fakeDesktop";
+
+let backend: Record<string, ReturnType<typeof vi.fn>>;
+beforeEach(() => {
+  backend = {
+    Machines: vi.fn().mockResolvedValue([]),
+    SaveMachine: vi.fn(async (m) => ({ ...m, id: m.id || "m-new" })),
+    RemoveMachine: vi.fn().mockResolvedValue(undefined),
+    TestMachine: vi.fn(),
+  };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
+});
+
+it("adds a machine after testing it, edits it and removes it", async () => {
+  const changed = vi.fn();
+  render(<MachinesSection onChanged={changed} />);
+  expect(await screen.findByText("No other machines yet.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: /Add machine/ }));
+  await userEvent.type(screen.getByLabelText("SSH host"), "homeserver");
+  await userEvent.type(screen.getByLabelText("Name (optional)"), "Home");
+  // A failed test says why.
+  backend.TestMachine.mockRejectedValueOnce(
+    new Error(
+      "homeserver's host key is not known yet. Connect once from Terminal with ssh homeserver and accept it, then try again.",
+    ),
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Test connection" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "host key is not known yet",
+  );
+  backend.TestMachine.mockResolvedValueOnce({
+    machine: { id: "", alias: "homeserver" },
+    version: "0.1.0",
+    protocolVersion: 1,
+    os: "linux",
+    arch: "amd64",
+    methods: [],
+  });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Test connection" }),
+  );
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "Connected: ais 0.1.0 on linux/amd64.",
+  );
+  expect(backend.TestMachine).toHaveBeenLastCalledWith({
+    id: "",
+    alias: "homeserver",
+    name: "Home",
+    ais: "",
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Save machine" }));
+  expect(await screen.findByText("ssh homeserver")).toBeVisible();
+  expect(changed).toHaveBeenCalledTimes(1);
+
+  await userEvent.click(screen.getByRole("button", { name: "Edit Home" }));
+  await userEvent.type(
+    screen.getByLabelText("Path of ais there (optional)"),
+    "~/bin/ais",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Save machine" }));
+  expect(backend.SaveMachine).toHaveBeenLastCalledWith({
+    id: "m-new",
+    alias: "homeserver",
+    name: "Home",
+    ais: "~/bin/ais",
+  });
+  expect(await screen.findByText("ssh homeserver · ~/bin/ais")).toBeVisible();
+
+  await userEvent.click(screen.getByRole("button", { name: "Remove Home" }));
+  expect(
+    screen.getByText(
+      /Only this Mac forgets it. Nothing on the machine changes/,
+    ),
+  ).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+  await waitFor(() =>
+    expect(backend.RemoveMachine).toHaveBeenCalledWith("m-new"),
+  );
+  expect(await screen.findByText("No other machines yet.")).toBeVisible();
+  expect(changed).toHaveBeenCalledTimes(3);
+});
+
+it("shows a refused save", async () => {
+  backend.SaveMachine.mockRejectedValueOnce(
+    new Error("the SSH host cannot start with -"),
+  );
+  render(<MachinesSection />);
+  await screen.findByText("No other machines yet.");
+  await userEvent.click(screen.getByRole("button", { name: /Add machine/ }));
+  await userEvent.type(screen.getByLabelText("SSH host"), "-oProxyCommand=x");
+  await userEvent.click(screen.getByRole("button", { name: "Save machine" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "cannot start with -",
+  );
+});

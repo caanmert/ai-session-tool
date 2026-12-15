@@ -1,3 +1,4 @@
+import { machineKey } from "../machine";
 import { useCallback, useState } from "react";
 import type { ReviewSnapshot } from "../api";
 
@@ -110,7 +111,8 @@ export function commentsMessage(
   return `Please address these comments on the changes:\n\n${parts.join("\n\n")}`;
 }
 
-const storageKey = (chatId: string) => `ais:line-comments:v1:${chatId}`;
+const storageKey = (chatId: string) =>
+  machineKey(`ais:line-comments:v1:${chatId}`);
 
 function load(chatId: string): LineComment[] {
   try {

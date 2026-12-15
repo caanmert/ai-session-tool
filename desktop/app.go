@@ -22,6 +22,10 @@ type App struct {
 	ctx       context.Context
 	workspace *workspace.Workspace
 	local     *workspace.Dispatcher
+	// machines are the other computers the window can show.
+	machines *machines
+	// machinesError says why they could not be read.
+	machinesError error
 	// dockAttention updates the Dock icon; replaced in tests.
 	dockAttention func(count int, alert bool)
 	// openFolder shows a folder in Finder; replaced in tests.
@@ -32,6 +36,9 @@ type App struct {
 
 // localMachine names this Mac in Call.
 const localMachine = "local"
+
+// appVersion is the app's version, told to other machines' daemons.
+const appVersion = "0.1.0"
 
 func NewApp() *App {
 	return &App{dockAttention: setDockAttention, openFolder: revealFolder, notify: postNotification}
@@ -61,19 +68,28 @@ func (a *App) startup(ctx context.Context) {
 		Emit: func(name string, data any) { wailsruntime.EventsEmit(ctx, name, data) },
 	})
 	a.local = workspace.NewDispatcher(a.workspace)
+	machines, err := newMachines(func(id string, err error) {
+		wailsruntime.EventsEmit(ctx, "machine:lost", map[string]string{"machine": id, "error": err.Error()})
+	})
+	a.machines, a.machinesError = machines, err
 }
 
 func (a *App) shutdown(context.Context) {
+	if a.machines != nil {
+		// Their daemons keep running, and so do their agents.
+		a.machines.closeAll()
+	}
 	if a.workspace != nil {
 		a.workspace.Close()
 	}
 }
 
 // Call runs a workspace method on a machine, with its arguments as a JSON
-// array, and returns the result as JSON. Only this Mac, "local", exists so far.
+// array, and returns the result as JSON. This Mac, "local", runs it in
+// process; another machine runs it in its daemon, reached over SSH.
 func (a *App) Call(machine, method string, params json.RawMessage) (json.RawMessage, error) {
 	if machine != localMachine {
-		return nil, errors.New("ais only knows this Mac so far")
+		return a.callRemote(machine, method, params)
 	}
 	if a.local == nil {
 		return nil, errors.New("the app is still starting")

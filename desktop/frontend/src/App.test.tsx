@@ -237,6 +237,11 @@ beforeEach(() => {
     StartRun: vi.fn(),
     StopRun: vi.fn(),
     RunAttachCommand: vi.fn(),
+    Machines: vi.fn().mockResolvedValue([]),
+    SaveMachine: vi.fn(),
+    RemoveMachine: vi.fn(),
+    TestMachine: vi.fn(),
+    ConnectMachine: vi.fn(),
   };
   window.go = fakeDesktop({ main: { App: backend } });
 });
