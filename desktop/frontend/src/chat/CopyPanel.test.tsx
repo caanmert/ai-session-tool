@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Backend, ChatState } from "../api";
 import CopyPanel from "./CopyPanel";
+import { fakeDesktop } from "../fakeDesktop";
 
 const chat = {
   id: "c1",
@@ -32,7 +33,7 @@ beforeEach(() => {
     BringBackCopy: vi.fn().mockResolvedValue(["a.ts", "b.ts"]),
     RemoveCopy: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 it("brings the copy's changes back after listing them", async () => {

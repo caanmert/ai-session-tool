@@ -971,7 +971,7 @@ export interface Backend {
 }
 declare global {
   interface Window {
-    go?: { main: { App: Backend } };
+    go?: { main: { App: DesktopApp } };
     /** The desktop shell's event channel; absent outside the app. */
     runtime?: {
       EventsOn?: (
@@ -997,7 +997,29 @@ export function onNotificationOpen(callback: (chatId: string) => void) {
   });
   return () => off?.();
 }
-function backend(): Backend {
+/** The methods only the window can carry out: native dialogs, Finder,
+ * notifications, the Dock and appearance. Everything else is the workspace's,
+ * reached through `Call`. */
+export const windowMethods = [
+  "SetAppearance",
+  "SetAttention",
+  "Notify",
+  "PickProject",
+  "PickFiles",
+  "RevealProject",
+  "RevealInstruction",
+  "OpenURL",
+] as const;
+type WindowMethod = (typeof windowMethods)[number];
+type WorkspaceMethod = Exclude<keyof Backend, WindowMethod>;
+/** The desktop window's bindings. */
+export type DesktopApp = Pick<Backend, WindowMethod> & {
+  /** Runs a workspace method on a machine; arguments in parameter order. */
+  Call(machine: string, method: string, args: unknown[]): Promise<unknown>;
+};
+/** The machine the window shows. Only this Mac so far. */
+const machine = "local";
+function backend(): DesktopApp {
   const app = window.go?.main.App;
   if (!app)
     throw new Error(
@@ -1005,142 +1027,148 @@ function backend(): Backend {
     );
   return app;
 }
+function call<M extends WorkspaceMethod>(
+  method: M,
+  args: Parameters<Backend[M]>,
+): ReturnType<Backend[M]> {
+  return backend().Call(machine, method, args) as ReturnType<Backend[M]>;
+}
 export const api: Backend = {
   SetAppearance: async (theme) => backend().SetAppearance(theme),
   SetAttention: async (count, alert) => backend().SetAttention(count, alert),
   Notify: async (title, body, chatId) => backend().Notify(title, body, chatId),
-  AgentHealth: async () => backend().AgentHealth(),
+  AgentHealth: async () => call("AgentHealth", []),
   RevealProject: async (id) => backend().RevealProject(id),
   ChatModels: async (id, reviewer, refresh) =>
-    backend().ChatModels(id, reviewer, refresh),
+    call("ChatModels", [id, reviewer, refresh]),
   SetChatSettings: async (id, settings, reviewer) =>
-    backend().SetChatSettings(id, settings, reviewer),
-  NewChat: async (project, tool) => backend().NewChat(project, tool),
-  ResumeChat: async (key) => backend().ResumeChat(key),
-  ListChats: async () => backend().ListChats(),
-  ListSavedChats: async () => backend().ListSavedChats(),
-  ReopenChat: async (id) => backend().ReopenChat(id),
-  ReadChat: async (id, version) => backend().ReadChat(id, version),
+    call("SetChatSettings", [id, settings, reviewer]),
+  NewChat: async (project, tool) => call("NewChat", [project, tool]),
+  ResumeChat: async (key) => call("ResumeChat", [key]),
+  ListChats: async () => call("ListChats", []),
+  ListSavedChats: async () => call("ListSavedChats", []),
+  ReopenChat: async (id) => call("ReopenChat", [id]),
+  ReadChat: async (id, version) => call("ReadChat", [id, version]),
   ChatEarlier: async (id, before, limit) =>
-    backend().ChatEarlier(id, before, limit),
-  CodexHolder: async (chatId) => backend().CodexHolder(chatId),
-  SendChat: async (id, text) => backend().SendChat(id, text),
+    call("ChatEarlier", [id, before, limit]),
+  CodexHolder: async (chatId) => call("CodexHolder", [chatId]),
+  SendChat: async (id, text) => call("SendChat", [id, text]),
   SendChatWithImages: async (id, text, images) =>
-    backend().SendChatWithImages(id, text, images),
-  StopChat: async (id) => backend().StopChat(id),
-  CloseChat: async (id) => backend().CloseChat(id),
+    call("SendChatWithImages", [id, text, images]),
+  StopChat: async (id) => call("StopChat", [id]),
+  CloseChat: async (id) => call("CloseChat", [id]),
   AnswerChat: async (id, request, allow, answers) =>
-    backend().AnswerChat(id, request, allow, answers),
+    call("AnswerChat", [id, request, allow, answers]),
   PickFiles: async (id) => backend().PickFiles(id),
-  ProjectFiles: async (id, query) => backend().ProjectFiles(id, query),
-  ChatModes: async (id) => backend().ChatModes(id),
-  SetChatMode: async (id, mode) => backend().SetChatMode(id, mode),
+  ProjectFiles: async (id, query) => call("ProjectFiles", [id, query]),
+  ChatModes: async (id) => call("ChatModes", [id]),
+  SetChatMode: async (id, mode) => call("SetChatMode", [id, mode]),
   AnswerChatOption: async (id, request, option) =>
-    backend().AnswerChatOption(id, request, option),
-  PrepareReview: async (id) => backend().PrepareReview(id),
-  ChatChanges: async (id) => backend().ChatChanges(id),
-  CommitPlan: async (id) => backend().CommitPlan(id),
-  Commit: async (id, request) => backend().Commit(id, request),
-  PullRequestPlan: async (id) => backend().PullRequestPlan(id),
+    call("AnswerChatOption", [id, request, option]),
+  PrepareReview: async (id) => call("PrepareReview", [id]),
+  ChatChanges: async (id) => call("ChatChanges", [id]),
+  CommitPlan: async (id) => call("CommitPlan", [id]),
+  Commit: async (id, request) => call("Commit", [id, request]),
+  PullRequestPlan: async (id) => call("PullRequestPlan", [id]),
   CreatePullRequest: async (id, request) =>
-    backend().CreatePullRequest(id, request),
+    call("CreatePullRequest", [id, request]),
   OpenURL: async (link) => backend().OpenURL(link),
   StartComparison: async (project, text) =>
-    backend().StartComparison(project, text),
-  ComparisonOverview: async (id) => backend().ComparisonOverview(id),
-  ComparisonDiff: async (id, tool) => backend().ComparisonDiff(id, tool),
-  UseComparisonSide: async (id, tool) => backend().UseComparisonSide(id, tool),
-  RemoveComparison: async (id) => backend().RemoveComparison(id),
-  UsageLimits: async (refresh) => backend().UsageLimits(refresh),
-  GitHubIssueForm: async (project) => backend().GitHubIssueForm(project),
+    call("StartComparison", [project, text]),
+  ComparisonOverview: async (id) => call("ComparisonOverview", [id]),
+  ComparisonDiff: async (id, tool) => call("ComparisonDiff", [id, tool]),
+  UseComparisonSide: async (id, tool) => call("UseComparisonSide", [id, tool]),
+  RemoveComparison: async (id) => call("RemoveComparison", [id]),
+  UsageLimits: async (refresh) => call("UsageLimits", [refresh]),
+  GitHubIssueForm: async (project) => call("GitHubIssueForm", [project]),
   AgentSkills: async (tool, project, refresh) =>
-    backend().AgentSkills(tool, project, refresh),
-  SetChatWebSearch: async (id, mode) => backend().SetChatWebSearch(id, mode),
+    call("AgentSkills", [tool, project, refresh]),
+  SetChatWebSearch: async (id, mode) => call("SetChatWebSearch", [id, mode]),
   CreateGitHubIssue: async (project, title, body, labels) =>
-    backend().CreateGitHubIssue(project, title, body, labels),
-  GitHubOverview: async (project) => backend().GitHubOverview(project),
+    call("CreateGitHubIssue", [project, title, body, labels]),
+  GitHubOverview: async (project) => call("GitHubOverview", [project]),
   GitHubIssue: async (project, number) =>
-    backend().GitHubIssue(project, number),
-  GitHubPull: async (project, number) => backend().GitHubPull(project, number),
-  SearchMessages: async (query) => backend().SearchMessages(query),
-  HandOffChat: async (chatId) => backend().HandOffChat(chatId),
-  ContinueChat: async (chatId) => backend().ContinueChat(chatId),
-  CompactChat: async (chatId) => backend().CompactChat(chatId),
-  UsageHistory: async (days) => backend().UsageHistory(days),
-  AgentTools: async (chatId) => backend().AgentTools(chatId),
+    call("GitHubIssue", [project, number]),
+  GitHubPull: async (project, number) => call("GitHubPull", [project, number]),
+  SearchMessages: async (query) => call("SearchMessages", [query]),
+  HandOffChat: async (chatId) => call("HandOffChat", [chatId]),
+  ContinueChat: async (chatId) => call("ContinueChat", [chatId]),
+  CompactChat: async (chatId) => call("CompactChat", [chatId]),
+  UsageHistory: async (days) => call("UsageHistory", [days]),
+  AgentTools: async (chatId) => call("AgentTools", [chatId]),
   StartPipeline: async (project, task, planner) =>
-    backend().StartPipeline(project, task, planner),
-  PipelineView: async (id) => backend().PipelineView(id),
+    call("StartPipeline", [project, task, planner]),
+  PipelineView: async (id) => call("PipelineView", [id]),
   StartSplitTask: async (project, task, planner) =>
-    backend().StartSplitTask(project, task, planner),
-  SetPipelineRun: async (id, run) => backend().SetPipelineRun(id, run),
-  BuildPipeline: async (id, plan) => backend().BuildPipeline(id, plan),
-  Schedules: async () => backend().Schedules(),
-  SaveSchedule: async (task) => backend().SaveSchedule(task),
+    call("StartSplitTask", [project, task, planner]),
+  SetPipelineRun: async (id, run) => call("SetPipelineRun", [id, run]),
+  BuildPipeline: async (id, plan) => call("BuildPipeline", [id, plan]),
+  Schedules: async () => call("Schedules", []),
+  SaveSchedule: async (task) => call("SaveSchedule", [task]),
   SetScheduleEnabled: async (id, enabled) =>
-    backend().SetScheduleEnabled(id, enabled),
-  DeleteSchedule: async (id) => backend().DeleteSchedule(id),
-  RunSchedule: async (id) => backend().RunSchedule(id),
+    call("SetScheduleEnabled", [id, enabled]),
+  DeleteSchedule: async (id) => call("DeleteSchedule", [id]),
+  RunSchedule: async (id) => call("RunSchedule", [id]),
   NewChatInCopy: async (project, tool) =>
-    backend().NewChatInCopy(project, tool),
+    call("NewChatInCopy", [project, tool]),
   StartParallelRun: async (project, tool, run, tasks, limits) =>
-    backend().StartParallelRun(project, tool, run, tasks, limits),
-  SpendingLimits: async () => backend().SpendingLimits(),
-  SetSpendingLimits: async (limits) => backend().SetSpendingLimits(limits),
-  StartWaitingParts: async (chatId) => backend().StartWaitingParts(chatId),
-  LiftPartLimits: async (chatId) => backend().LiftPartLimits(chatId),
-  CopyChanges: async (chatId) => backend().CopyChanges(chatId),
-  BringBackCopy: async (chatId) => backend().BringBackCopy(chatId),
-  RemoveCopy: async (chatId, discard) => backend().RemoveCopy(chatId, discard),
-  WorkCopies: async () => backend().WorkCopies(),
-  SavedPrompts: async () => backend().SavedPrompts(),
-  SetSavedPrompts: async (prompts) => backend().SetSavedPrompts(prompts),
+    call("StartParallelRun", [project, tool, run, tasks, limits]),
+  SpendingLimits: async () => call("SpendingLimits", []),
+  SetSpendingLimits: async (limits) => call("SetSpendingLimits", [limits]),
+  StartWaitingParts: async (chatId) => call("StartWaitingParts", [chatId]),
+  LiftPartLimits: async (chatId) => call("LiftPartLimits", [chatId]),
+  CopyChanges: async (chatId) => call("CopyChanges", [chatId]),
+  BringBackCopy: async (chatId) => call("BringBackCopy", [chatId]),
+  RemoveCopy: async (chatId, discard) => call("RemoveCopy", [chatId, discard]),
+  WorkCopies: async () => call("WorkCopies", []),
+  SavedPrompts: async () => call("SavedPrompts", []),
+  SetSavedPrompts: async (prompts) => call("SetSavedPrompts", [prompts]),
   TurnDiff: async (chatId, checkpointId) =>
-    backend().TurnDiff(chatId, checkpointId),
-  ProjectCommands: async (chatId) => backend().ProjectCommands(chatId),
+    call("TurnDiff", [chatId, checkpointId]),
+  ProjectCommands: async (chatId) => call("ProjectCommands", [chatId]),
   StartProjectCommand: async (chatId, command) =>
-    backend().StartProjectCommand(chatId, command),
-  ProjectRun: async (chatId) => backend().ProjectRun(chatId),
-  StopProjectCommand: async (chatId) => backend().StopProjectCommand(chatId),
+    call("StartProjectCommand", [chatId, command]),
+  ProjectRun: async (chatId) => call("ProjectRun", [chatId]),
+  StopProjectCommand: async (chatId) => call("StopProjectCommand", [chatId]),
   ProjectInstructions: async (project) =>
-    backend().ProjectInstructions(project),
+    call("ProjectInstructions", [project]),
   ReadInstruction: async (project, name) =>
-    backend().ReadInstruction(project, name),
+    call("ReadInstruction", [project, name]),
   WriteInstruction: async (project, name, text, version) =>
-    backend().WriteInstruction(project, name, text, version),
+    call("WriteInstruction", [project, name, text, version]),
   RevealInstruction: async (project, name) =>
     backend().RevealInstruction(project, name),
   RestorePlan: async (chatId, checkpointId) =>
-    backend().RestorePlan(chatId, checkpointId),
+    call("RestorePlan", [chatId, checkpointId]),
   RestoreCheckpoint: async (chatId, checkpointId) =>
-    backend().RestoreCheckpoint(chatId, checkpointId),
-  DiscardFile: async (chatId, path) => backend().DiscardFile(chatId, path),
-  ChatDiff: async (id) => backend().ChatDiff(id),
-  StartReview: async (id) => backend().StartReview(id),
+    call("RestoreCheckpoint", [chatId, checkpointId]),
+  DiscardFile: async (chatId, path) => call("DiscardFile", [chatId, path]),
+  ChatDiff: async (id) => call("ChatDiff", [id]),
+  StartReview: async (id) => call("StartReview", [id]),
   SendReviewFindings: async (id, findings) =>
-    backend().SendReviewFindings(id, findings),
-  Refresh: async () => backend().Refresh(),
+    call("SendReviewFindings", [id, findings]),
+  Refresh: async () => call("Refresh", []),
   AnnotateSession: async (key, change) =>
-    backend().AnnotateSession(key, change),
-  Search: async (q) => backend().Search(q),
-  Transcript: async (key) => backend().Transcript(key),
+    call("AnnotateSession", [key, change]),
+  Search: async (q) => call("Search", [q]),
+  Transcript: async (key) => call("Transcript", [key]),
   PickProject: async () => backend().PickProject(),
-  NewSession: async (project, tool) => backend().NewSession(project, tool),
-  ResumeSession: async (key) => backend().ResumeSession(key),
-  LiveSessions: async () => backend().LiveSessions(),
-  ReadTerminal: async (id, cursor) => backend().ReadTerminal(id, cursor),
-  WriteTerminal: async (id, data) => backend().WriteTerminal(id, data),
+  NewSession: async (project, tool) => call("NewSession", [project, tool]),
+  ResumeSession: async (key) => call("ResumeSession", [key]),
+  LiveSessions: async () => call("LiveSessions", []),
+  ReadTerminal: async (id, cursor) => call("ReadTerminal", [id, cursor]),
+  WriteTerminal: async (id, data) => call("WriteTerminal", [id, data]),
   ResizeTerminal: async (id, cols, rows) =>
-    backend().ResizeTerminal(id, cols, rows),
-  StopTerminal: async (id) => backend().StopTerminal(id),
-  CloseTerminal: async (id) => backend().CloseTerminal(id),
-  ListRuns: async () => backend().ListRuns(),
-  RunStatus: async (id) => backend().RunStatus(id),
-  RunDiff: async (id, task, file) => backend().RunDiff(id, task, file),
+    call("ResizeTerminal", [id, cols, rows]),
+  StopTerminal: async (id) => call("StopTerminal", [id]),
+  CloseTerminal: async (id) => call("CloseTerminal", [id]),
+  ListRuns: async () => call("ListRuns", []),
+  RunStatus: async (id) => call("RunStatus", [id]),
+  RunDiff: async (id, task, file) => call("RunDiff", [id, task, file]),
   StartRun: async (project, tool, prompts) =>
-    backend().StartRun(project, tool, prompts),
-  StopRun: async (id) => backend().StopRun(id),
-  RunAttachCommand: async (id, task) => backend().RunAttachCommand(id, task),
+    call("StartRun", [project, tool, prompts]),
+  StopRun: async (id) => call("StopRun", [id]),
+  RunAttachCommand: async (id, task) => call("RunAttachCommand", [id, task]),
 };
 export const toolLabel = (tool: string) =>
   tool === "claude" ? "Claude Code" : "Codex";

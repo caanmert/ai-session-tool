@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import type { Backend, Preview, Snapshot, ChatState } from "./api";
+import { fakeDesktop } from "./fakeDesktop";
 
 vi.mock("./ChatWorkspace", () => ({
   chatBusy: (status: string) =>
@@ -237,7 +238,7 @@ beforeEach(() => {
     StopRun: vi.fn(),
     RunAttachCommand: vi.fn(),
   };
-  window.go = { main: { App: backend } };
+  window.go = fakeDesktop({ main: { App: backend } });
 });
 describe("desktop workflows", () => {
   it("combines status, agent and search filters and clears an empty result", async () => {

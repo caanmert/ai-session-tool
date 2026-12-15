@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { AgentSkill, Backend, Project, Tool } from "../api";
 import SkillsSection from "../settings/SkillsSection";
 import { matchSkills, skillAt, skillToken } from "./SkillPicker";
+import { fakeDesktop } from "../fakeDesktop";
 
 test("a skill is being typed after / (and $ for Codex) at a word start", () => {
   expect(skillAt("/rev", 4, "claude")).toEqual({ start: 0, query: "rev" });
@@ -51,7 +52,7 @@ beforeEach(() => {
           },
     ),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("Settings lists each agent's skills for a project and reads again on request", async () => {

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend } from "../api";
 import InstructionsDialog from "./InstructionsDialog";
+import { fakeDesktop } from "../fakeDesktop";
 
 const file = (agent: string, scope: string, name: string, exists: boolean) => ({
   agent,
@@ -37,7 +38,7 @@ beforeEach(() => {
     })),
     RevealInstruction: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("edits and saves a project's instructions with the version read", async () => {

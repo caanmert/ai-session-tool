@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, Schedule } from "../api";
 import SchedulesSection, { lastText, whenText } from "./SchedulesSection";
+import { fakeDesktop } from "../fakeDesktop";
 
 const task: Schedule = {
   id: "t1",
@@ -55,7 +56,7 @@ beforeEach(() => {
     RunSchedule: vi.fn().mockResolvedValue({ id: "chat-9" }),
     PickProject: vi.fn().mockResolvedValue("/work/other"),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("reads a task's time and last run in words", () => {

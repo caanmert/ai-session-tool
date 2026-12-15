@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RunDashboard from "./RunDashboard";
 import type { Backend, Run, RunStatus, RunPatch } from "./api";
+import { fakeDesktop } from "./fakeDesktop";
 
 const run: Run = {
   id: "ais-one",
@@ -69,7 +70,7 @@ beforeEach(() => {
     RunAttachCommand: vi.fn().mockResolvedValue("tmux attach-session -t %1"),
     PickProject: vi.fn(),
   } as unknown as Backend;
-  window.go = { main: { App: backend } };
+  window.go = fakeDesktop({ main: { App: backend } });
 });
 describe("terminal run dashboard", () => {
   it("copies a task-specific attach command without launching another agent", async () => {

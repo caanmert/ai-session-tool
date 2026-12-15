@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Backend } from "../api";
 import SavedPromptsSection from "./SavedPromptsSection";
+import { fakeDesktop } from "../fakeDesktop";
 
 let backend: Record<string, ReturnType<typeof vi.fn>>;
 beforeEach(() => {
@@ -16,7 +17,7 @@ beforeEach(() => {
     ]),
     SetSavedPrompts: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 it("adds, edits and removes saved prompts", async () => {

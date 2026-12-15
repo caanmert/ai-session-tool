@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, ChatState } from "../api";
 import RunSummary, { overlaps } from "./RunSummary";
+import { fakeDesktop } from "../fakeDesktop";
 
 const part = (id: string, title: string, patch: Partial<ChatState> = {}) =>
   ({
@@ -42,7 +43,7 @@ beforeEach(() => {
     })),
     BringBackCopy: vi.fn(async (id: string) => files[id]),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("finds the files that more than one part changed", () => {

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend } from "../api";
 import SpendingSection from "./SpendingSection";
+import { fakeDesktop } from "../fakeDesktop";
 
 let backend: Record<string, ReturnType<typeof vi.fn>>;
 beforeEach(() => {
@@ -10,7 +11,7 @@ beforeEach(() => {
     SpendingLimits: vi.fn().mockResolvedValue({ claude: 90, codex: 0 }),
     SetSpendingLimits: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("shows each agent's stop and saves a change at once", async () => {

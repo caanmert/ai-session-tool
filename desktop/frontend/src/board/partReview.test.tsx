@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, ChatState, ReviewFinding } from "../api";
 import RunSummary from "./RunSummary";
 import { partReview, reviewable } from "./partReview";
+import { fakeDesktop } from "../fakeDesktop";
 
 const part = (id: string, title: string, at = "2026-12-06T10:00:00Z") =>
   ({
@@ -76,7 +77,7 @@ beforeEach(() => {
     ),
     BringBackCopy: vi.fn().mockResolvedValue(["src/a.ts"]),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("words a part's latest review and whether it still holds", () => {

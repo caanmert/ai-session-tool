@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import ModelPicker from "./ModelPicker";
 import type { Backend, ModelCatalog, ModelSettings } from "./api";
+import { fakeDesktop } from "./fakeDesktop";
 const catalog: ModelCatalog = {
   defaultModel: "model-a",
   defaultEffort: "medium",
@@ -38,7 +39,7 @@ beforeEach(() => {
     ChatModels: vi.fn().mockResolvedValue(catalog),
     SetChatSettings: vi.fn().mockResolvedValue(undefined),
   } as unknown as Backend;
-  window.go = { main: { App: backend } };
+  window.go = fakeDesktop({ main: { App: backend } });
 });
 function show(settings?: ModelSettings, reviewer = false, disabled = false) {
   render(

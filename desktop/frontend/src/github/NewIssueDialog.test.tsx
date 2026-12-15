@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, ChatState, GitHubIssueForm } from "../api";
 import DetailsPanel, { issueStart } from "../chat/DetailsPanel";
 import NewIssueDialog from "./NewIssueDialog";
+import { fakeDesktop } from "../fakeDesktop";
 
 const form: GitHubIssueForm = {
   repository: "me/app",
@@ -23,7 +24,7 @@ beforeEach(() => {
     }),
     OpenURL: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("an issue is created only on confirm, with the chosen labels", async () => {

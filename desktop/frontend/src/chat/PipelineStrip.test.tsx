@@ -7,6 +7,7 @@ import PipelineStrip, {
   stepNote,
   stepStates,
 } from "./PipelineStrip";
+import { fakeDesktop } from "../fakeDesktop";
 
 const base: Pipeline = {
   id: "pl-1",
@@ -48,7 +49,7 @@ beforeEach(() => {
     PipelineView: vi.fn(async () => view),
     BuildPipeline: vi.fn().mockResolvedValue(chat("build-chat", "build")),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("works out each step's state and what it waits for", () => {

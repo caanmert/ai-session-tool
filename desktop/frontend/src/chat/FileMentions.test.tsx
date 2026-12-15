@@ -10,6 +10,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import ChatWorkspace from "../ChatWorkspace";
 import type { Backend, ChatState } from "../api";
 import { insertMention, mentionAt } from "./FileMentions";
+import { fakeDesktop } from "../fakeDesktop";
 
 test("finds the mention being typed at the caret", () => {
   expect(mentionAt("@che", 4)).toEqual({ start: 0, query: "che" });
@@ -68,7 +69,7 @@ beforeEach(() => {
       .mockResolvedValue(["src/checkout.ts", "src/checkout.test.ts"]),
     SendChat: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 const show = () =>
   render(

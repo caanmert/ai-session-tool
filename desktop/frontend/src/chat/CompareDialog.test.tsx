@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import ChatWorkspace from "../ChatWorkspace";
 import type { Backend, ChatState, ComparisonView } from "../api";
 import CompareDialog from "./CompareDialog";
+import { fakeDesktop } from "../fakeDesktop";
 
 const view: ComparisonView = {
   id: "cmp-1",
@@ -60,7 +61,7 @@ beforeEach(() => {
     UseComparisonSide: vi.fn().mockResolvedValue(["a.txt", "hello.txt"]),
     RemoveComparison: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 const show = (props: Partial<Parameters<typeof CompareDialog>[0]> = {}) =>
   render(

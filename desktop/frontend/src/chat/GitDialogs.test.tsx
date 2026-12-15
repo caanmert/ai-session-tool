@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, ChatState, CommitPlan, PullRequestPlan } from "../api";
 import DetailsPanel from "./DetailsPanel";
 import { CommitDialog, PullRequestDialog } from "./GitDialogs";
+import { fakeDesktop } from "../fakeDesktop";
 
 let backend: Record<string, ReturnType<typeof vi.fn>>;
 const commitPlan: CommitPlan = {
@@ -33,7 +34,7 @@ beforeEach(() => {
     CreatePullRequest: vi.fn(),
     OpenURL: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("commits the chosen files on a new branch when on the default branch", async () => {
