@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import ChatWorkspace from "../ChatWorkspace";
 import type { Backend, ChatState } from "../api";
 import { requestSummary } from "./conversation";
+import { fakeDesktop } from "../fakeDesktop";
 
 let chat: ChatState;
 let backend: Record<string, ReturnType<typeof vi.fn>>;
@@ -46,7 +47,7 @@ beforeEach(() => {
     AnswerChat: vi.fn().mockResolvedValue(undefined),
     AnswerChatOption: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 const show = () =>
   render(

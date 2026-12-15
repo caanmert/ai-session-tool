@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import ChatWorkspace from "../ChatWorkspace";
 import type { Backend, ChatState } from "../api";
+import { fakeDesktop } from "../fakeDesktop";
 
 const chat = {
   id: "chat",
@@ -50,7 +51,7 @@ beforeEach(() => {
     SendChat: vi.fn().mockResolvedValue(undefined),
     SendChatWithImages: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 const show = () =>
   render(

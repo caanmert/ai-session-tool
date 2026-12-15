@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, GitHubOverview, Project } from "../api";
 import IssuesPage, { issueTask } from "./IssuesPage";
+import { fakeDesktop } from "../fakeDesktop";
 
 const projects: Project[] = [
   {
@@ -68,7 +69,7 @@ beforeEach(() => {
     }),
     OpenURL: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("lists open issues and starts a task with the issue's text", async () => {

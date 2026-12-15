@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend } from "../api";
 import AgentToolsSection from "./AgentTools";
+import { fakeDesktop } from "../fakeDesktop";
 
 let backend: Record<string, ReturnType<typeof vi.fn>>;
 beforeEach(() => {
@@ -21,7 +22,7 @@ beforeEach(() => {
       ],
     }),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("asks the agent only when asked, problems first", async () => {

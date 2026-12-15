@@ -92,6 +92,10 @@ try {
     window.go = {
       main: {
         App: {
+          // Workspace methods arrive through Call, as in the app.
+          Call(_machine, method, args) {
+            return this[method](...args);
+          },
           SetAppearance: async () => {},
           Refresh: async () => ({
             sessions: [],

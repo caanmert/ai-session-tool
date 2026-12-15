@@ -18,6 +18,7 @@ import {
   tightest,
   useUsageLimits,
 } from "./limits";
+import { fakeDesktop } from "../fakeDesktop";
 
 const hour = 3_600_000;
 const inHours = (hours: number) =>
@@ -203,7 +204,7 @@ beforeEach(() => {
       total: { turns: 0, ms: 0, tokens: 0, costUsd: 0 },
     }),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 afterEach(() => {
   vi.useRealTimers();

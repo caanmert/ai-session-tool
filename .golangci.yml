@@ -17,6 +17,13 @@ linters:
   exclusions:
     presets:
       - std-error-handling
+    rules:
+      # The workspace's errors are shown to the user as written, and many
+      # start with an agent's name, such as "Codex" or "Claude Code".
+      - path: internal/workspace/
+        linters:
+          - staticcheck
+        text: "ST1005"
 
 formatters:
   enable:

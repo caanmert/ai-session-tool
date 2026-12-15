@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, ChatState, Run, RunTaskStatus, Tool } from "../api";
 import Board from "./Board";
 import { runTaskState } from "./runTasks";
+import { fakeDesktop } from "../fakeDesktop";
 
 const chat = (id: string, patch: Partial<ChatState>): ChatState =>
   ({
@@ -47,7 +48,7 @@ const task = (
 beforeEach(() => {
   answer.mockReset().mockResolvedValue(undefined);
   runs = [];
-  window.go = {
+  window.go = fakeDesktop({
     main: {
       App: {
         AnswerChat: answer,
@@ -59,7 +60,7 @@ beforeEach(() => {
         },
       } as unknown as Backend,
     },
-  };
+  });
 });
 
 test("groups conversations by what they need, with Needs you first", () => {

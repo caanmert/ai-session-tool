@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, ProjectRunState } from "../api";
 import RunPanel, { outputTail, runMessage, runOutcome } from "./RunPanel";
+import { fakeDesktop } from "../fakeDesktop";
 
 let backend: Record<string, ReturnType<typeof vi.fn>>;
 let state: ProjectRunState;
@@ -30,7 +31,7 @@ beforeEach(() => {
       state = { ...state, running: false, stopped: true, exitCode: -1 };
     }),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("runs nothing until Run is pressed, then follows the output", async () => {

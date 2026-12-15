@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, UsageHistory } from "../api";
 import UsageHistorySection, { totalsLine } from "./UsageHistory";
+import { fakeDesktop } from "../fakeDesktop";
 
 const none = { turns: 0, ms: 0, tokens: 0, costUsd: 0 };
 function history(days: number): UsageHistory {
@@ -37,7 +38,7 @@ beforeEach(() => {
   backend = {
     UsageHistory: vi.fn(async (days: number) => history(days)),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("adds turns up in one line", () => {

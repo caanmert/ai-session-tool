@@ -3,9 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend } from "../api";
 import Settings from "./Settings";
+import { fakeDesktop } from "../fakeDesktop";
 
 beforeEach(() => {
-  window.go = {
+  window.go = fakeDesktop({
     main: {
       App: {
         SavedPrompts: vi.fn().mockResolvedValue([]),
@@ -15,7 +16,7 @@ beforeEach(() => {
         SpendingLimits: vi.fn().mockResolvedValue({ claude: 0, codex: 0 }),
       } as unknown as Backend,
     },
-  };
+  });
 });
 
 const props = {

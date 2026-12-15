@@ -8,6 +8,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Appearance from "./Appearance";
 import type { Backend } from "./api";
+import { fakeDesktop } from "./fakeDesktop";
 
 let dark: boolean, listeners: Set<() => void>;
 const native = vi.fn();
@@ -29,9 +30,9 @@ beforeEach(() => {
     })),
   });
   native.mockReset().mockResolvedValue(undefined);
-  window.go = {
+  window.go = fakeDesktop({
     main: { App: { SetAppearance: native } as unknown as Backend },
-  };
+  });
 });
 describe("appearance", () => {
   it("follows system changes and keeps explicit choices until changed", async () => {

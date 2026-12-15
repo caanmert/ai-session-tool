@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, WorkCopyInfo } from "../api";
 import WorkCopiesSection, { size } from "./WorkCopiesSection";
+import { fakeDesktop } from "../fakeDesktop";
 
 const copy = (patch: Partial<WorkCopyInfo>): WorkCopyInfo => ({
   chatId: "c1",
@@ -44,7 +45,7 @@ beforeEach(() => {
       list = list.filter((item) => item.chatId !== id);
     }),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("lists each copy with its size and whether removing it loses changes", async () => {

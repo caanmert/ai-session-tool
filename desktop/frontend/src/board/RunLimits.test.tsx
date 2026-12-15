@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, ChatState, PartLimits } from "../api";
 import RunSummary, { limitWords } from "./RunSummary";
+import { fakeDesktop } from "../fakeDesktop";
 
 const part = (id: string, title: string, limits: PartLimits, status = "idle") =>
   ({
@@ -38,7 +39,7 @@ beforeEach(() => {
     LiftPartLimits: vi.fn().mockResolvedValue(undefined),
     StartWaitingParts: vi.fn().mockResolvedValue(undefined),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("words what a part has used of its limits", () => {

@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, ChatState, ProjectRunState } from "../api";
 import RunSummary from "./RunSummary";
 import { checkFailed, checkWords, preferredCommand } from "./useRunChecks";
+import { fakeDesktop } from "../fakeDesktop";
 
 const part = (id: string, title: string, status = "idle") =>
   ({
@@ -52,7 +53,7 @@ beforeEach(() => {
     SendChat: vi.fn().mockResolvedValue(undefined),
     BringBackCopy: vi.fn(),
   };
-  window.go = { main: { App: backend as unknown as Backend } };
+  window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
 
 test("prefers a test or check command and words each outcome", () => {

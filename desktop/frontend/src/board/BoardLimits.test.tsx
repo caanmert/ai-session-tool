@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { AgentUsage, Backend, Tool } from "../api";
 import Board from "./Board";
+import { fakeDesktop } from "../fakeDesktop";
 
 const tools: Tool[] = [
   { name: "claude", path: "/bin/claude", available: true },
@@ -39,11 +40,11 @@ const usage: AgentUsage[] = [
   },
 ];
 beforeEach(() => {
-  window.go = {
+  window.go = fakeDesktop({
     main: {
       App: { ListRuns: async () => [] } as unknown as Backend,
     },
-  };
+  });
 });
 
 test("capacity cards show the limit closest to running out and open Usage limits", async () => {

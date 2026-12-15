@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import ChatWorkspace from "./ChatWorkspace";
 import type { Backend, ChatState, ChatUpdate } from "./api";
+import { fakeDesktop } from "./fakeDesktop";
 
 const rendered: string[] = [];
 vi.mock("react-markdown", () => ({
@@ -53,7 +54,7 @@ test(
       streamed(3, "Working on"),
       streamed(4, "Working on it"),
     ];
-    window.go = {
+    window.go = fakeDesktop({
       main: {
         App: {
           ReadChat: async () => replies.shift() ?? { version: 4, state: null },
@@ -70,7 +71,7 @@ test(
           }),
         } as unknown as Backend,
       },
-    };
+    });
     render(
       <ChatWorkspace
         chat={chat}
@@ -138,7 +139,7 @@ test("older messages not loaded yet are read from the app on request", async () 
     messages: Array.from({ length: 30 }, (_, i) => message(i)),
     earlier: 0,
   }));
-  window.go = {
+  window.go = fakeDesktop({
     main: {
       App: {
         ReadChat: async (_: string, version: number) =>
@@ -159,7 +160,7 @@ test("older messages not loaded yet are read from the app on request", async () 
         }),
       } as unknown as Backend,
     },
-  };
+  });
   render(
     <ChatWorkspace
       chat={chat}

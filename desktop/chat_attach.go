@@ -5,22 +5,21 @@ import (
 	"strings"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/caanmert/ai-session-tool/internal/workspace"
 )
 
 // PickFiles lets the user choose files to mention in a message to an agent.
 // It returns paths the agent can open: relative to the conversation's project
 // when the file is inside it, absolute otherwise. Nothing is read or copied.
 func (a *App) PickFiles(id string) ([]string, error) {
-	if err := a.chatReady(); err != nil {
+	if err := a.ready(); err != nil {
 		return nil, err
 	}
-	c, err := a.chats.get(id)
+	project, err := workspace.ChatProject(a.workspace, id)
 	if err != nil {
 		return nil, err
 	}
-	c.mu.Lock()
-	project := c.state.Project
-	c.mu.Unlock()
 	files, err := wailsruntime.OpenMultipleFilesDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Title:            "Choose files to mention",
 		DefaultDirectory: project,

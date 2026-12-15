@@ -804,9 +804,16 @@ It installs a pinned Playwright into a temporary folder unless
 
 Build the frontend before ordinary Go tests because the app embeds `frontend/dist`.
 `wails dev` starts Go and Vite together; opening Vite alone does not provide the
-native bridge. `frontend/src/api.ts` defines the typed `window.go.main.App` API.
-Production builds skip unused generated bindings; Go and frontend API types must
-be updated together.
+native bridge. The backend is `internal/workspace` in the root module and has no
+window code; `desktop/` is the window around it. `frontend/src/api.ts` defines
+the typed API. Workspace methods go through one binding,
+`Call(machine, method, args)`, to the workspace's dispatcher, which runs the
+method on this Mac ("local"). Only what the window itself does is bound directly:
+dialogs, Finder, notifications, the Dock, appearance and opening links
+(`windowMethods`). `desktop/bindings_test.go` checks both lists against the Go
+code. Production builds skip unused generated bindings; Go and frontend API types
+must be updated together. Test doubles provide `Call` too: `frontend/src/fakeDesktop.ts`
+and the screenshot scripts.
 
 Codex uses the [app-server protocol](https://learn.chatgpt.com/docs/app-server).
 Claude Code uses its bidirectional stream-JSON CLI interface, including the
@@ -823,7 +830,7 @@ installed agent for its version and whether it still accepts the options ais
 starts it with (`claude … --version` with the conversation options, and
 `codex app-server --help`). This contacts no model. Settings shows the version
 and reports **Not compatible** with the tool's own error if an option is rejected,
-naming a version known to work (`testedAgentVersions` in `desktop/chat_health.go`).
+naming a version known to work (`testedAgentVersions` in `internal/workspace/chat_health.go`).
 ais always runs the agent version installed on the Mac; it does not pin one. Claude Code's
 `--permission-prompt-tool` option is not listed in its `--help`, and newer versions
 list `manual` rather than `default` for `--permission-mode`; both were still
