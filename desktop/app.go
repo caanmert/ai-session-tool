@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -56,23 +55,8 @@ func (a *App) startup(ctx context.Context) {
 		wailsruntime.EventsEmit(ctx, "notification:open", chat)
 	})
 	listenForNotificationClicks()
-	// Finder does not run the user's shell startup files. Include common CLI
-	// install locations without executing shell profiles or changing their files.
-	path := filepath.SplitList(os.Getenv("PATH"))
-	locations := []string{"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"}
-	if home, err := os.UserHomeDir(); err == nil {
-		locations = append([]string{filepath.Join(home, ".local", "bin")}, locations...)
-	}
-	for _, dir := range locations {
-		found := false
-		for _, existing := range path {
-			found = found || existing == dir
-		}
-		if !found {
-			path = append(path, dir)
-		}
-	}
-	_ = os.Setenv("PATH", strings.Join(path, string(os.PathListSeparator)))
+	// Finder does not run the user's shell startup files.
+	workspace.ExtendPath()
 	a.workspace = workspace.New(workspace.Options{
 		Emit: func(name string, data any) { wailsruntime.EventsEmit(ctx, name, data) },
 	})
