@@ -245,7 +245,7 @@ export default function App({
   >(openSettings ? "settings" : "history");
   // Terminal run tasks on the board, read while it is open, so the page's
   // counts match its columns.
-  // Runs are This Mac's for now; the board lists conversations anywhere.
+  // The board lists conversations on any machine, and runs where offered.
   const boardRuns = useRunTasks(page === "board" && can("ListRuns"));
   // Terminal runs are read only while the board is open.
   const runNeeds =
@@ -1155,8 +1155,8 @@ export default function App({
     !!snapshot?.projects.find(
       (p) => p.path === selected.project && p.available,
     );
-  // Comparing and planning with both agents run in work copies, which
-  // another machine does not offer yet.
+  // Comparing and planning with both agents run in work copies, which a
+  // machine with an older ais may not offer.
   const bothAgents =
     can("StartComparison") &&
     !!snapshot &&

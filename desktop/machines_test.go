@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/caanmert/ai-session-tool/internal/daemon"
 	"github.com/caanmert/ai-session-tool/internal/remote"
 	"github.com/caanmert/ai-session-tool/internal/workspace"
 )
@@ -54,19 +55,34 @@ func TestMachinesAreSavedOnThisMac(t *testing.T) {
 	}
 }
 
-func TestOtherMachinesOfferOnlyWhatIsReady(t *testing.T) {
+func TestOtherMachinesOfferTheWholeWorkspace(t *testing.T) {
 	a := machinesApp(t)
 	// An ssh that would fail loudly if it ran.
 	a.machines.dialer.SSH = "/nonexistent/ssh"
 	home, _ := a.SaveMachine(remote.Machine{Alias: "homeserver", Name: "Home"})
-	for _, method := range []string{"Commit", "StartRun", "NewSession", "GitHubOverview", "NewChatInCopy", "StartComparison"} {
-		_, err := a.Call(home.ID, method, json.RawMessage(`[]`))
-		if err == nil || err.Error() != method+" is not available on Home yet" {
-			t.Errorf("%s: %v", method, err)
-		}
+	// A Mac-only method is refused before connecting.
+	macOnly["PretendMacOnly"] = "it pretends to need this Mac"
+	t.Cleanup(func() { delete(macOnly, "PretendMacOnly") })
+	if _, err := a.Call(home.ID, "PretendMacOnly", json.RawMessage(`[]`)); err == nil || err.Error() != "PretendMacOnly works only on This Mac: it pretends to need this Mac" {
+		t.Fatalf("Mac-only: %v", err)
 	}
 	if _, err := a.Call("m-missing", "Refresh", json.RawMessage(`[]`)); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Fatalf("unknown machine: %v", err)
+	}
+}
+
+// A run's attach command, for Terminal on this Mac, goes through ssh.
+func TestAttachOverSSH(t *testing.T) {
+	raw, _ := json.Marshal("tmux attach-session -t 'ais run:task 1'")
+	out, err := attachOverSSH(remote.Machine{Alias: "homeserver"}, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var command string
+	_ = json.Unmarshal(out, &command)
+	want := `ssh -t homeserver 'tmux attach-session -t '"'"'ais run:task 1'"'"''`
+	if command != want {
+		t.Fatalf("got  %s\nwant %s", command, want)
 	}
 }
 
@@ -110,12 +126,28 @@ func TestAppVersionMatchesWailsConfig(t *testing.T) {
 	}
 }
 
-// Every method offered on another machine exists in the workspace.
-func TestRemoteMethodsExist(t *testing.T) {
+// Every workspace method is offered on another machine unless it is on the
+// Mac-only list, and that list names real workspace methods.
+func TestMacOnlyMethods(t *testing.T) {
 	methods := workspace.NewDispatcher(&workspace.Workspace{}).Methods()
-	for _, method := range remoteMethods {
+	for method := range macOnly {
 		if !slices.Contains(methods, method) {
-			t.Errorf("%s is not a workspace method", method)
+			t.Errorf("%s is on the Mac-only list but is not a workspace method", method)
+		}
+	}
+	conn := &remote.Conn{Client: &daemon.Client{}}
+	conn.Info.Methods = methods
+	offered := info(conn).Methods
+	for _, method := range methods {
+		_, mac := macOnly[method]
+		if slices.Contains(offered, method) == mac {
+			t.Errorf("%s: offered=%v, Mac-only=%v", method, !mac, mac)
+		}
+	}
+	// The window's own methods never reach another machine.
+	for _, method := range []string{"PickProject", "PickFiles", "RevealProject", "RevealInstruction", "Notify", "OpenURL"} {
+		if slices.Contains(methods, method) {
+			t.Errorf("%s is the window's, not the workspace's", method)
 		}
 	}
 }

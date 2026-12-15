@@ -746,13 +746,14 @@ launching a provider or tmux. `AIS_SCREENSHOT_DIR` chooses an output directory.
 ## Other machines
 
 The app can work on another computer's Claude Code and Codex, such as a Linux
-home server reached over Tailscale. On another machine you can browse and
-search its sessions, start and continue conversations with its agents, answer
-their approvals, and use its saved prompts, project instructions, skills,
-usage, spending limits and scheduled tasks. Git (changes, commits, pull
-requests), reviews, checkpoints, work copies, comparisons, parallel and terminal
-runs, project commands and GitHub are This Mac's for now and are left out of the
-window for another machine. This Mac needs no setup and stays the default.
+home server reached over Tailscale, as it does on this Mac: its sessions and
+conversations, changes, checkpoints, commits and pull requests, reviews, work
+copies and comparisons, guided tasks, parallel and terminal runs, project
+commands, terminals, saved prompts, project instructions, skills, usage,
+spending limits and scheduled tasks. Everything runs on that machine with its
+own tools and sign-ins: `git`, `gh` for GitHub, and `tmux` for parallel runs.
+Only what needs this Mac itself stays here: the folder and file dialogs, Finder,
+notifications and the Dock. This Mac needs no setup and stays the default.
 
 **Set up the machine once:**
 
@@ -802,13 +803,18 @@ repositories marked, and you can type a path. Conversations run in that
 machine's `ais daemon`, so a turn keeps going when the Mac sleeps, the network
 drops or the app quits; open the machine again to see where it is and answer
 what waits for you. Images you attach are sent over the connection. Type `@` to
-mention a file there; the Mac's file dialog and Finder are not offered for
-another machine. Scheduled tasks you add for a machine run there, on its clock.
+mention a file there. Scheduled tasks you add for a machine run there, on its clock.
 Its daemon keeps running while a task is turned on; it stops after 10 idle
 minutes only when no task is on, no agent works and no window is connected. It
 does not start by itself after the machine restarts, so after a restart tasks
 wait until the app connects again. Notifications name their conversation's machine: clicking one
 shows that machine.
+
+Runs use `tmux` on the machine; **Copy terminal command** copies an
+`ssh -t <host> 'tmux attach …'` command to paste into Terminal on this Mac.
+Terminals read their output by cursor over the connection, so a terminal picks
+up where it was after a reconnect; on a slow link, typing echoes after a round
+trip.
 
 When a machine can't be shown, the window says why, with the end of ssh's own
 message: the host could not be found or reached, it refused the login, its host
@@ -962,9 +968,12 @@ start a Claude Code and a Codex conversation, attach an image, mention a file
 with `@` and answer an approval; while one works, turn Wi-Fi off or quit the
 app, then reconnect and see the turn finished or waiting; run a scheduled task
 now and see its conversation appear; and check that `ais daemon status` on the
-machine lists the running agents. The automated stand-in is
-`TestChatOverSSHOutlivesTheConnection` in `internal/remote`, which runs a fake
-Claude Code through a fake `ssh`.
+machine lists the running agents. Then, over Tailscale: open a terminal and
+check that typing feels immediate; start a parallel run (tmux installed there),
+copy its terminal command and attach from Terminal on this Mac; commit, open a
+pull request with `gh` signed in there, and bring back a work copy. The
+automated stand-ins are the `OverSSH` tests in `internal/remote`, which run fake
+agents, a fake `tmux` and real Git through a fake `ssh`.
 
 ### Reproduce the screenshots
 
@@ -996,9 +1005,8 @@ cross-provider review/fix workflow and parallel-run dashboard on macOS. Titles,
 pins and tags can be edited from the History preview; they are ais annotations
 shared with the CLI, and the agent's own transcript is not changed. The paperclip
 in the composer adds the paths of chosen files to your message; the agent opens
-them itself and nothing is uploaded. Other machines are reached over SSH, with
-conversations, prompts and scheduled tasks there; Git, reviews, copies and runs
-on them are in progress ([#221](https://github.com/caanmert/ai-session-tool/issues/221)).
+them itself and nothing is uploaded. Other machines are reached over SSH and
+offer the same workspace ([#221](https://github.com/caanmert/ai-session-tool/issues/221)).
 Image and binary attachments, full provider
 slash-command
 parity, Windows/Linux support, and signed releases remain
