@@ -244,6 +244,11 @@ beforeEach(() => {
     RemoveMachine: vi.fn(),
     TestMachine: vi.fn(),
     ConnectMachine: vi.fn(),
+    MachineStatus: vi.fn(),
+    ShowingMachine: vi.fn(),
+    ReconnectMachines: vi.fn(),
+    AnswerPrompt: vi.fn(),
+    InstallAIS: vi.fn(),
   };
   window.go = fakeDesktop({ main: { App: backend } });
 });

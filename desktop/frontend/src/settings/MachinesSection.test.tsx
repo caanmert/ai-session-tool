@@ -100,3 +100,35 @@ it("shows a refused save", async () => {
     "cannot start with -",
   );
 });
+
+it("installs this app's ais on a machine", async () => {
+  backend.Machines.mockResolvedValue([
+    { id: "m-home", alias: "homeserver", name: "Home" },
+  ]);
+  backend.InstallAIS = vi
+    .fn()
+    .mockRejectedValueOnce(
+      new Error("this app carries no ais for linux/riscv64"),
+    )
+    .mockResolvedValueOnce({
+      machine: { id: "m-home", alias: "homeserver", name: "Home" },
+      version: "0.1.0",
+      protocolVersion: 1,
+      os: "linux",
+      arch: "arm64",
+      methods: [],
+    });
+  render(<MachinesSection />);
+  const install = await screen.findByRole("button", {
+    name: "Install or update ais on Home",
+  });
+  await userEvent.click(install);
+  expect(await screen.findByRole("alert")).toHaveTextContent("linux/riscv64");
+  await userEvent.click(install);
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "ais 0.1.0 is installed on Home (linux/arm64).",
+    ),
+  );
+  expect(backend.InstallAIS).toHaveBeenCalledWith("m-home");
+});

@@ -51,6 +51,9 @@ func TestMain(m *testing.M) {
 		os.Exit(fakeagent.Claude(os.Args[1:]))
 	case "codex":
 		os.Exit(fakeagent.Codex(os.Args[1:]))
+	case "askpass":
+		AskpassMain()
+		os.Exit(2)
 	case "ancient":
 		fmt.Fprintln(os.Stderr, `Error: unknown command "serve" for "ais"`)
 		os.Exit(1)
@@ -68,11 +71,23 @@ func (stdio) Close() error                { return os.Stdin.Close() }
 // ssh's own error messages, and runs the remote command locally, through a
 // shell as sshd would, so no sshd is needed.
 const fakeSSH = `#!/bin/sh
-while [ "$1" != "--" ]; do shift; done
+batch=0
+while [ "$1" != "--" ]; do [ "$1" = "BatchMode=yes" ] && batch=1; shift; done
 shift
 host=$1
 shift
 case "$host" in
+flaky)
+	n=$(cat "$HOME/.flaky" 2>/dev/null || echo 0); echo $((n + 1)) > "$HOME/.flaky"
+	if [ "$n" -lt 2 ]; then echo "ssh: connect to host flaky port 22: Connection refused" >&2; exit 255; fi ;;
+asks)
+	if [ $batch = 1 ] || [ -z "$SSH_ASKPASS" ]; then echo "Host key verification failed." >&2; exit 255; fi
+	yes=$("$SSH_ASKPASS" "The authenticity of host 'asks' can't be established.
+ED25519 key fingerprint is SHA256:fake.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? ")
+	if [ "$yes" != yes ]; then echo "Host key verification failed." >&2; exit 255; fi
+	pass=$("$SSH_ASKPASS" "Enter passphrase for key '/home/me/.ssh/id_ed25519': ")
+	if [ "$pass" != secret ]; then echo "me@asks: Permission denied (publickey)." >&2; exit 255; fi ;;
 unreachable) echo "ssh: connect to host unreachable port 22: Connection refused" >&2; exit 255 ;;
 nowhere) echo "ssh: Could not resolve hostname nowhere: nodename nor servname provided, or not known" >&2; exit 255 ;;
 denied) echo "me@denied: Permission denied (publickey)." >&2; exit 255 ;;
@@ -234,6 +249,9 @@ func TestEachFailureSaysWhatWentWrong(t *testing.T) {
 		if !errors.As(err, &e) {
 			t.Errorf("%+v: %v", c.machine, err)
 			continue
+		}
+		if outdated := strings.HasPrefix(e.Message, "Update ais on"); e.MachineOutdated != outdated {
+			t.Errorf("%+v: MachineOutdated is %v", c.machine, e.MachineOutdated)
 		}
 		if e.Kind != c.kind || !strings.Contains(e.Message, c.message) || !strings.Contains(e.Output, c.output) {
 			t.Errorf("%+v:\n got %s %q (output %q)\nwant %s %q (output with %q)", c.machine, e.Kind, e.Message, e.Output, c.kind, c.message, c.output)

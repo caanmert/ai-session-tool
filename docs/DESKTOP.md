@@ -753,21 +753,17 @@ commands, terminals, saved prompts, project instructions, skills, usage,
 spending limits and scheduled tasks. Everything runs on that machine with its
 own tools and sign-ins: `git`, `gh` for GitHub, and `tmux` for parallel runs.
 Only what needs this Mac itself stays here: the folder and file dialogs, Finder,
-notifications and the Dock. This Mac needs no setup and stays the default.
+notifications and the Dock, which cover every machine. This Mac needs no setup and stays the default.
 
 **Set up the machine once:**
 
-1. Install `ais` there: from a release archive (see [Usage](USAGE.md)), for
-   example into `~/.local/bin`, or with
-   `go install github.com/caanmert/ai-session-tool/cmd/ais@latest`, which puts it
-   in `~/go/bin`. Install the agents you use there and sign in to them on that
-   machine, over SSH if you like: run `claude` and sign in with `/login`, and
+1. Install the agents you use there and sign in to them on that machine, over SSH if you like: run `claude` and sign in with `/login`, and
    run `codex login --device-auth`, which shows a link and code to open in a
    browser on any device. Settings → Agents says when an agent there is not
    signed in.
-2. Make sure `ssh <host>` works in Terminal on this Mac **without a password
-   prompt**: with a key, an SSH agent such as 1Password's, or Tailscale SSH. A
-   `Host` entry in `~/.ssh/config` gives it a short name:
+2. Make sure `ssh <host>` reaches the machine from Terminal on this Mac: with a
+   key, an SSH agent such as 1Password's, or Tailscale SSH. A `Host` entry in
+   `~/.ssh/config` gives it a short name:
 
    ```sshconfig
    Host homeserver
@@ -775,22 +771,24 @@ notifications and the Dock. This Mac needs no setup and stays the default.
      User me
    ```
 
-3. Connect once from Terminal (`ssh homeserver`) and accept the host key. The
-   app never accepts an unknown or changed host key itself.
-4. On Linux with systemd, run `loginctl enable-linger` on the machine once.
+3. On Linux with systemd, run `loginctl enable-linger` on the machine once.
    Otherwise systemd can end your processes when you log out
    (`KillUserProcesses=yes`), and agents working there stop with them.
 
 **Add it in the app:** Settings → Machines → **Add machine**. Enter the SSH host
 (what you type after `ssh`), optionally a name, and the path of `ais` there if it
 is not on its PATH or in `~/.local/bin`, `~/go/bin`, Homebrew's folders or
-`/usr/local/bin`. **Test connection** connects and reports the ais version and
+`/usr/local/bin`. If ais is not there yet, **Install ais** sends this app's own
+ais to the machine (see below); you can also install it yourself from a release
+archive (see [Usage](USAGE.md)) or with
+`go install github.com/caanmert/ai-session-tool/cmd/ais@latest`.
+**Test connection** connects and reports the ais version and
 system it found. Then choose the machine at the top of the sidebar. A window
 shows one machine at a time; the switcher appears once there is another machine,
 and the app opens on the machine it showed last.
 
-The app runs the system `ssh` with `BatchMode=yes`, keep-alives every 15 seconds
-and connection sharing, so your `~/.ssh/config`, ProxyJump and SSH agent apply
+The app runs the system `ssh` with keep-alives every 15 seconds and connection
+sharing, so your `~/.ssh/config`, ProxyJump and SSH agent apply
 as in Terminal. On the machine it runs `ais serve --stdio`, which starts that
 user's `ais daemon` when needed; see [the daemon](USAGE.md#the-daemon-for-the-desktop-app-on-another-machine).
 This Mac keeps only the machine settings (`machines.json` in the ais data
@@ -816,10 +814,42 @@ Terminals read their output by cursor over the connection, so a terminal picks
 up where it was after a reconnect; on a slow link, typing echoes after a round
 trip.
 
+**Questions ssh asks.** When you choose a machine, ssh may ask whether to trust
+a host key it has not seen, or for your key's passphrase. The app shows the
+question in a dialog with ssh's own text, including the key's fingerprint, and
+passes your answer to ssh as its `SSH_ASKPASS` program; nothing is kept. A
+trusted key goes into `~/.ssh/known_hosts` as in Terminal. A **changed** host
+key is never accepted: fix `known_hosts` in Terminal. Background reconnects
+never ask; they wait until you choose the machine again.
+
+**Reconnecting.** When the connection to the shown machine drops, the window
+keeps what it showed, dimmed and read-only, under a **Reconnecting to …**
+banner, and the app tries again after 1, 2, 4… seconds, up to 30, with some
+jitter. It tries at once when the Mac wakes from sleep, the network comes back,
+or you click **Try now**. A refused login or an unknown host key stops the
+retries and shows the problem. Work on the machine goes on meanwhile.
+
+**Alerts from every machine.** While the window shows one machine, the app
+checks the conversations open on the others, and on This Mac, every 10 seconds,
+over connections it already has, and once for each other saved machine after it
+opens. The Dock count adds them up, and notifications say which machine needs
+you; clicking one shows that machine.
+
+**Installing and updating ais.** The app carries ais for Linux and macOS on
+Intel and Apple processors, built from the same commit as the app, so the
+version on the machine matches the app exactly and the machine needs no
+internet access. **Install ais** in Settings → Machines, or on the error screen
+when ais is missing or too old there, copies it over SSH to
+`~/.local/share/ais/server/<build>/ais`, checks that it runs, and connects. The
+app looks there first. Each build has its own folder, so a daemon still running
+an older one keeps it until it stops; the app keeps the two newest builds. It
+adds about 74 MB to the app.
+
 When a machine can't be shown, the window says why, with the end of ssh's own
 message: the host could not be found or reached, it refused the login, its host
 key is unknown or changed, `ais` was not found there, or its ais needs updating
-(or this app does). **Try again** connects anew; **Back to This Mac** returns.
+(or this app does). **Install ais** or **Update ais** fixes a missing or old ais; **Try again**
+connects anew; **Back to This Mac** returns.
 
 ## Agent discovery and local data
 
@@ -971,9 +1001,16 @@ now and see its conversation appear; and check that `ais daemon status` on the
 machine lists the running agents. Then, over Tailscale: open a terminal and
 check that typing feels immediate; start a parallel run (tmux installed there),
 copy its terminal command and attach from Terminal on this Mac; commit, open a
-pull request with `gh` signed in there, and bring back a work copy. The
-automated stand-ins are the `OverSSH` tests in `internal/remote`, which run fake
-agents, a fake `tmux` and real Git through a fake `ssh`.
+pull request with `gh` signed in there, and bring back a work copy. With a
+packaged app: remove the machine's ais and use **Install ais**; remove its line
+from `~/.ssh/known_hosts` and use a key with a passphrase, then choose the
+machine and answer both questions; sleep the Mac while a machine is shown and
+see the banner, then the app reconnect on wake; and let a conversation on the
+machine wait for you while This Mac is shown, and see the notification and Dock
+count. The automated stand-ins are the `OverSSH` tests and the reconnect,
+askpass and install tests in `internal/remote`, which run fake agents, a fake
+`tmux` and real Git through a fake `ssh`, and the reconnect and prompt tests in
+`desktop`.
 
 ### Reproduce the screenshots
 

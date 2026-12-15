@@ -28,8 +28,16 @@ type Dialer struct {
 	ControlDir string
 	// Client names the app to the daemon.
 	Client daemon.ClientInfo
-	// Timeout bounds connecting and the handshake; zero means 30 seconds.
+	// Timeout bounds connecting and the handshake, not counting time spent
+	// on the user's answers; zero means 30 seconds.
 	Timeout time.Duration
+	// Build names the ais this app installs on machines (see Install). A
+	// machine that has it uses it before any other ais.
+	Build string
+	// Askpass is the program ssh runs to ask a question, and Ask answers it,
+	// for dials marked Interactive. Without both, ssh never asks.
+	Askpass string
+	Ask     Asker
 }
 
 // maxControlPath leaves room under the 104-byte Unix socket limit for the
@@ -38,18 +46,27 @@ const maxControlPath = 80
 
 // Args are the ssh arguments for a machine.
 func (d *Dialer) Args(m Machine) []string {
-	args := []string{
-		"-T",
-		"-o", "BatchMode=yes",
+	return append(d.options(m, false), "--", m.Alias, RemoteCommandFor(m.AIS, d.Build))
+}
+
+// options are ssh's options for a machine. Without asking, BatchMode makes
+// ssh fail at once where it would wait for an answer.
+func (d *Dialer) options(m Machine, asking bool) []string {
+	args := []string{"-T"}
+	if !asking {
+		args = append(args, "-o", "BatchMode=yes")
+	}
+	args = append(args,
 		"-o", "ConnectTimeout=15",
 		"-o", "ServerAliveInterval=15",
 		"-o", "ServerAliveCountMax=3",
-	}
+	)
 	if path := d.controlPath(m); path != "" {
 		args = append(args, "-o", "ControlMaster=auto", "-o", "ControlPath="+path, "-o", "ControlPersist=60")
 	}
-	// "--" ends the options, so the alias is never read as one.
-	return append(args, "--", m.Alias, RemoteCommand(m.AIS))
+	// The caller adds "--", which ends the options, so the alias is never
+	// read as one.
+	return args
 }
 
 // controlPath is a short socket path per alias. ssh's own %C token makes
@@ -83,7 +100,11 @@ var usualPlaces = []string{
 // found on PATH or in a usual place, or at path when it is set. It is a
 // single sh -c script with no single quotes, backslashes or "!", so any
 // login shell, fish and tcsh included, passes it to sh unchanged.
-func RemoteCommand(path string) string {
+func RemoteCommand(path string) string { return RemoteCommandFor(path, "") }
+
+// RemoteCommandFor is RemoteCommand that first tries the ais this app
+// installed, build, when path is not set.
+func RemoteCommandFor(path, build string) string {
 	var script string
 	if path != "" {
 		target := path
@@ -92,7 +113,13 @@ func RemoteCommand(path string) string {
 		}
 		script = fmt.Sprintf(`if command -v %[1]s >/dev/null 2>&1; then exec %[1]s serve --stdio; fi; echo "%[2]s: %[3]s" >&2; exit 127`, target, notFound, path)
 	} else {
-		script = fmt.Sprintf(`for a in ais %s; do if command -v "$a" >/dev/null 2>&1; then exec "$a" serve --stdio; fi; done; echo "%s" >&2; exit 127`, strings.Join(usualPlaces, " "), notFound)
+		places := strings.Join(usualPlaces, " ")
+		if validBuild(build) {
+			places = `"` + installedPath(build) + `" ais ` + places
+		} else {
+			places = "ais " + places
+		}
+		script = fmt.Sprintf(`for a in %s; do if command -v "$a" >/dev/null 2>&1; then exec "$a" serve --stdio; fi; done; echo "%s" >&2; exit 127`, places, notFound)
 	}
 	return "sh -c '" + script + "'"
 }
@@ -147,8 +174,30 @@ func (d *Dialer) Dial(ctx context.Context, m Machine, onEvent func(daemon.Event)
 		return nil, err
 	}
 	c := &Conn{machine: m, stdin: inW, stdout: outR, stderr: &tail{limit: 4096}, exited: make(chan struct{})}
-	cmd := exec.Command(program, d.Args(m)...)
+	timeout := d.Timeout
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	hello, cancel := context.WithCancel(ctx)
+	defer cancel()
+	clock := startClock(timeout, cancel)
+	defer clock.stop()
+
+	asking := interactive(ctx) && d.Ask != nil && d.Askpass != ""
+	args := append(d.options(m, asking), "--", m.Alias, RemoteCommandFor(m.AIS, d.Build))
+	cmd := exec.Command(program, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = inR, outW, c.stderr
+	if asking {
+		questions, err := startAskpass(hello, m, d.Ask, clock.pause, clock.resume)
+		if err != nil {
+			for _, f := range []*os.File{inR, inW, outR, outW} {
+				_ = f.Close()
+			}
+			return nil, err
+		}
+		defer questions.close()
+		cmd.Env = append(os.Environ(), questions.env(d.Askpass)...)
+	}
 	// No controlling terminal: ssh must never wait on a prompt nobody sees.
 	// Its own session is also a process group, so a ProxyCommand it started
 	// ends with it.
@@ -172,15 +221,9 @@ func (d *Dialer) Dial(ctx context.Context, m Machine, onEvent func(daemon.Event)
 		close(c.exited)
 	}()
 
-	timeout := d.Timeout
-	if timeout <= 0 {
-		timeout = 30 * time.Second
-	}
-	hello, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 	client, err := daemon.Connect(hello, pipe{r: outR, w: inW}, d.Client, onEvent)
 	if err != nil {
-		timedOut := hello.Err() != nil && ctx.Err() == nil
+		timedOut := clock.expired() && ctx.Err() == nil
 		if !timedOut {
 			// Give ssh a moment to exit and say why.
 			select {
@@ -282,6 +325,9 @@ type Error struct {
 	// Output is the end of what ssh and the remote command wrote to standard
 	// error.
 	Output string
+	// MachineOutdated is set when the machine's ais is too old for this app,
+	// so installing this app's ais there fixes it.
+	MachineOutdated bool
 }
 
 func (e *Error) Error() string {
@@ -300,7 +346,7 @@ func classify(m Machine, err error, code int, output string) *Error {
 		e.Output = ""
 		if rpcErr.Code == rpc.CodeIncompatible {
 			e.Kind = KindIncompatible
-			e.Message = incompatible(name, rpcErr)
+			e.Message, e.MachineOutdated = incompatible(name, rpcErr)
 			return e
 		}
 		e.Kind = KindFailed
@@ -332,6 +378,7 @@ func classify(m Machine, err error, code int, output string) *Error {
 	case has(`unknown command "serve"`, `unknown command "daemon"`):
 		e.Kind = KindIncompatible
 		e.Message = fmt.Sprintf("Update ais on %s: it is too old to work with the app.", name)
+		e.MachineOutdated = true
 	case has("Could not resolve hostname", "Name or service not known", "nodename nor servname"):
 		e.Kind = KindUnreachable
 		e.Message = fmt.Sprintf("%s could not be found. Check the SSH host, and that ssh %s works in Terminal.", name, m.Alias)
@@ -348,16 +395,16 @@ func classify(m Machine, err error, code int, output string) *Error {
 	return e
 }
 
-func incompatible(name string, err *rpc.Error) string {
+func incompatible(name string, err *rpc.Error) (string, bool) {
 	var data daemon.IncompatibleData
 	if len(err.Data) == 0 || json.Unmarshal(err.Data, &data) != nil {
 		// A busy daemon of another version says so itself.
-		return fmt.Sprintf("%s: %s", name, err.Message)
+		return fmt.Sprintf("%s: %s", name, err.Message), false
 	}
 	if data.ProtocolVersion < daemon.ProtocolVersion {
-		return fmt.Sprintf("Update ais on %s: it speaks protocol %d, this app needs %d.", name, data.ProtocolVersion, daemon.ProtocolVersion)
+		return fmt.Sprintf("Update ais on %s: it speaks protocol %d, this app needs %d.", name, data.ProtocolVersion, daemon.ProtocolVersion), true
 	}
-	return fmt.Sprintf("Update this app: %s runs ais %s, which speaks protocol %d, and this app speaks %d.", name, data.Version, data.ProtocolVersion, daemon.ProtocolVersion)
+	return fmt.Sprintf("Update this app: %s runs ais %s, which speaks protocol %d, and this app speaks %d.", name, data.Version, data.ProtocolVersion, daemon.ProtocolVersion), false
 }
 
 // tail keeps the last bytes written to it.
@@ -381,4 +428,63 @@ func (t *tail) String() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return strings.TrimSpace(string(t.buf))
+}
+
+// clock is a dial's time limit, stopped while the user answers ssh.
+type clock struct {
+	mu        sync.Mutex
+	left      time.Duration
+	started   time.Time
+	timer     *time.Timer
+	paused    int
+	ran       bool
+	onExpired func()
+}
+
+func startClock(limit time.Duration, onExpired func()) *clock {
+	c := &clock{left: limit, onExpired: onExpired}
+	c.mu.Lock()
+	c.run()
+	c.mu.Unlock()
+	return c
+}
+
+func (c *clock) run() {
+	c.started = time.Now()
+	c.timer = time.AfterFunc(c.left, func() {
+		c.mu.Lock()
+		c.ran = true
+		c.mu.Unlock()
+		c.onExpired()
+	})
+}
+
+func (c *clock) pause() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.paused++
+	if c.paused == 1 && c.timer.Stop() {
+		c.left -= time.Since(c.started)
+	}
+}
+
+func (c *clock) resume() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.paused--
+	if c.paused == 0 && !c.ran {
+		c.run()
+	}
+}
+
+func (c *clock) expired() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.ran
+}
+
+func (c *clock) stop() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.timer.Stop()
 }

@@ -54,7 +54,9 @@ func TestFrontendMethodsMatchBindings(t *testing.T) {
 	if !slices.Equal(windowMethods, bound) {
 		t.Errorf("windowMethods in api.ts:\n%v\nthe App binds:\n%v", windowMethods, bound)
 	}
-	if !slices.Equal(windowCalls, append([]string{"Call"}, windowMethods...)) {
+	direct := append([]string{"Call"}, windowMethods...)
+	sort.Strings(direct)
+	if !slices.Equal(windowCalls, direct) {
 		t.Errorf("api.ts calls on the window directly: %v", windowCalls)
 	}
 	for _, name := range windowMethods {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Root from "./Root";
@@ -67,12 +67,10 @@ const info: MachineInfo = {
 
 let calls: { machine: string; method: string; args: unknown[] }[];
 let app: Record<string, ReturnType<typeof vi.fn>>;
-let lost: (event: unknown) => void;
 let events: Record<string, (event: unknown) => void>;
 
 beforeEach(() => {
   calls = [];
-  lost = () => {};
   events = {};
   window.localStorage.clear();
   showMachine(LOCAL, "This Mac", null);
@@ -111,6 +109,12 @@ beforeEach(() => {
   app = {
     Machines: vi.fn().mockResolvedValue([home]),
     PickProject: vi.fn(),
+    Notify: vi.fn().mockResolvedValue(undefined),
+    ShowingMachine: vi.fn().mockResolvedValue(undefined),
+    ReconnectMachines: vi.fn().mockResolvedValue(undefined),
+    AnswerPrompt: vi.fn().mockResolvedValue(undefined),
+    MachineStatus: vi.fn().mockResolvedValue({ machine: "m-home", state: "" }),
+    InstallAIS: vi.fn().mockResolvedValue(info),
     ConnectMachine: vi.fn().mockResolvedValue(info),
     SetAttention: vi.fn().mockResolvedValue(undefined),
     SetAppearance: vi.fn().mockResolvedValue(undefined),
@@ -126,7 +130,6 @@ beforeEach(() => {
   window.go = { main: { App: app as unknown as DesktopApp } };
   window.runtime = {
     EventsOn: (name, callback) => {
-      if (name === "machine:lost") lost = callback;
       events[name] = callback;
       return () => {};
     },
@@ -234,10 +237,48 @@ describe("other machines", () => {
     expect(alert).toHaveTextContent("Permission denied (publickey)");
     await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
     await screen.findByRole("heading", { name: "On the server" });
-    // The connection drops.
-    lost({ machine: "m-home", error: "lost the connection to Home" });
+    // The connection drops and comes back: the app stays, read-only, meanwhile.
+    act(() =>
+      events["machine:state"]({
+        machine: "m-home",
+        state: "reconnecting",
+        attempt: 2,
+        retryIn: 4000,
+        error: "lost the connection to Home",
+      }),
+    );
+    const banner = await screen.findByText(/Reconnecting to Home…/);
+    expect(banner.closest("[role=status]")).toHaveTextContent(
+      "Attempt 2 failed; trying again in 4 s.",
+    );
+    expect(
+      screen.getByRole("heading", { name: "On the server" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "On the server" }).closest("[inert]"),
+    ).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Try now" }));
+    expect(app.ReconnectMachines).toHaveBeenCalled();
+    act(() =>
+      events["machine:state"]({ machine: "m-home", state: "connected" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/Reconnecting to Home…/)).toBeNull(),
+    );
+    expect(
+      screen.getByRole("heading", { name: "On the server" }).closest("[inert]"),
+    ).toBeNull();
+    // A problem that needs the user ends it.
+    act(() =>
+      events["machine:state"]({
+        machine: "m-home",
+        state: "problem",
+        kind: "auth",
+        error: "Home refused the SSH login.",
+      }),
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "lost the connection to Home",
+      "Home refused the SSH login.",
     );
     await userEvent.click(
       screen.getByRole("button", { name: "Back to This Mac" }),
@@ -403,5 +444,113 @@ describe("other machines", () => {
     });
     off();
     expect(started).toEqual(["c-1", "c-3"]);
+  });
+
+  it("installs ais on a machine that has none", async () => {
+    app.ConnectMachine.mockRejectedValueOnce(
+      new Error("ais was not found on Home."),
+    );
+    app.MachineStatus.mockResolvedValue({
+      machine: "m-home",
+      state: "problem",
+      kind: "not-found",
+      canInstall: true,
+    });
+    window.localStorage.setItem("ais:machine:v1", "m-home");
+    render(<Root />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Install ais on Home" }),
+    );
+    expect(app.InstallAIS).toHaveBeenCalledWith("m-home");
+    await screen.findByRole("heading", { name: "On the server" });
+  });
+
+  it("asks ssh's questions in the window and keeps no answer", async () => {
+    render(<Root />);
+    await screen.findByRole("heading", { name: "On the Mac" });
+    act(() =>
+      events["machine:prompt"]({
+        id: "p1",
+        machine: "m-home",
+        label: "Home",
+        text: "ED25519 key fingerprint is SHA256:abc. Are you sure you want to continue connecting (yes/no/[fingerprint])?",
+        confirm: true,
+      }),
+    );
+    const trust = await screen.findByRole("dialog", { name: "Trust Home?" });
+    expect(trust).toHaveTextContent("SHA256:abc");
+    // The safe choice has the focus.
+    expect(within(trust).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await userEvent.click(
+      within(trust).getByRole("button", { name: "Trust and connect" }),
+    );
+    expect(app.AnswerPrompt).toHaveBeenCalledWith("p1", "yes", true);
+    act(() =>
+      events["machine:prompt"]({
+        id: "p2",
+        machine: "m-home",
+        label: "Home",
+        text: "Enter passphrase for key '/home/me/.ssh/id_ed25519':",
+      }),
+    );
+    const unlock = await screen.findByRole("dialog", {
+      name: "Unlock your SSH key for Home",
+    });
+    await userEvent.type(within(unlock).getByLabelText("Passphrase"), "secret");
+    await userEvent.click(
+      within(unlock).getByRole("button", { name: "Unlock" }),
+    );
+    expect(app.AnswerPrompt).toHaveBeenCalledWith("p2", "secret", true);
+    // A question that went away closes.
+    act(() =>
+      events["machine:prompt"]({
+        id: "p3",
+        machine: "m-home",
+        label: "Home",
+        text: "Again?",
+        confirm: true,
+      }),
+    );
+    await screen.findByRole("dialog", { name: "Trust Home?" });
+    act(() =>
+      events["machine:prompt"]({
+        id: "p3",
+        machine: "m-home",
+        label: "Home",
+        done: true,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("alerts for another machine's conversations and counts them on the Dock", async () => {
+    render(<Root />);
+    await screen.findByRole("heading", { name: "On the Mac" });
+    await waitFor(() => expect(app.ShowingMachine).toHaveBeenCalledWith(LOCAL));
+    const chat = (status: string) => ({
+      id: "c1",
+      title: "Deploy the site",
+      tool: "claude",
+      status,
+    });
+    act(() =>
+      events["machine:chats"]({ machine: "m-home", chats: [chat("running")] }),
+    );
+    act(() =>
+      events["machine:chats"]({ machine: "m-home", chats: [chat("waiting")] }),
+    );
+    await waitFor(() =>
+      expect(app.SetAttention).toHaveBeenLastCalledWith(1, expect.any(Boolean)),
+    );
+    expect(app.Notify).toHaveBeenCalledWith(
+      "Deploy the site",
+      expect.stringContaining("· on Home"),
+      "m-home/c1",
+    );
+    // This Mac's own list is the window's to read while it is shown.
+    act(() =>
+      events["machine:chats"]({ machine: LOCAL, chats: [chat("waiting")] }),
+    );
+    expect(app.SetAttention).toHaveBeenLastCalledWith(1, expect.any(Boolean));
   });
 });

@@ -203,6 +203,7 @@ export default function App({
   openChat: chatToOpen = "",
   onChatOpened,
   onChatElsewhere,
+  onAttention,
 }: {
   /** The other machines, for the switcher. */
   machines?: Machine[];
@@ -217,10 +218,18 @@ export default function App({
   onChatOpened?: () => void;
   /** Opens a conversation of another machine's, from a notification. */
   onChatElsewhere?: (machine: string, chatId: string) => void;
+  /**
+   * Hears how many conversations here wait for the user, for a Dock badge
+   * that counts every machine; without it the app sets the badge itself.
+   */
+  onAttention?: (waiting: number, alert: boolean) => void;
 } = {}) {
   // Another machine offers only some of the workspace; what it does not
   // offer is left out of the window.
   const local = onThisMac();
+  // Read when the open conversations change, not a reason to recount.
+  const attentionTo = useRef(onAttention);
+  attentionTo.current = onAttention;
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [chats, setChats] = useState<ChatState[]>([]);
   // What changed in the open conversations while the window was away.
@@ -427,7 +436,9 @@ export default function App({
     const { now, update } = attentionChange(attention.current, chats);
     attention.current = now;
     // The Dock is a convenience; the sidebar shows the same state.
-    if (update)
+    if (update && attentionTo.current)
+      attentionTo.current(update.count, update.alert);
+    else if (update)
       api
         .SetAttention(update.count, update.alert && !document.hasFocus())
         .catch(() => {});
