@@ -17,6 +17,7 @@ import (
 
 	"github.com/caanmert/ai-session-tool/internal/cli"
 	"github.com/caanmert/ai-session-tool/internal/daemon"
+	"github.com/caanmert/ai-session-tool/internal/fakeagent"
 	"github.com/caanmert/ai-session-tool/internal/rpc"
 )
 
@@ -46,6 +47,10 @@ func TestMain(m *testing.M) {
 		})
 		<-conn.Done()
 		os.Exit(0)
+	case "claude":
+		os.Exit(fakeagent.Claude(os.Args[1:]))
+	case "codex":
+		os.Exit(fakeagent.Codex(os.Args[1:]))
 	case "ancient":
 		fmt.Fprintln(os.Stderr, `Error: unknown command "serve" for "ais"`)
 		os.Exit(1)
@@ -370,5 +375,114 @@ func TestStore(t *testing.T) {
 	}
 	if (Machine{Alias: "a"}).Label() != "a" || (Machine{Alias: "a", Name: "b"}).Label() != "b" {
 		t.Error("label")
+	}
+}
+
+type chatState struct {
+	ID        string `json:"id"`
+	Status    string `json:"status"`
+	Approvals []struct {
+		ID string `json:"id"`
+	} `json:"approvals"`
+	Messages []struct {
+		Text string `json:"text"`
+	} `json:"messages"`
+}
+
+func callInto(t *testing.T, c *Conn, result any, method string, args ...any) {
+	t.Helper()
+	raw, err := c.Call(context.Background(), method, args...)
+	if err != nil {
+		t.Fatalf("%s: %v", method, err)
+	}
+	if result != nil {
+		if err := json.Unmarshal(raw, result); err != nil {
+			t.Fatalf("%s: %v", method, err)
+		}
+	}
+}
+
+func waitFor(t *testing.T, c *Conn, id string, done func(chatState) bool) chatState {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		var update struct {
+			State *chatState `json:"state"`
+		}
+		callInto(t, c, &update, "ReadChat", id, 0)
+		if update.State != nil && done(*update.State) {
+			return *update.State
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the conversation did not get there: %+v", update.State)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// A conversation on another machine, through ssh: started, its approval
+// answered after the connection dropped and came back, and stopped. The
+// agents are fakes of Claude Code and Codex; no model is contacted.
+func TestChatOverSSHOutlivesTheConnection(t *testing.T) {
+	for _, tool := range []string{"claude", "codex"} {
+		t.Run(tool, func(t *testing.T) { chatOverSSH(t, tool) })
+	}
+}
+
+func chatOverSSH(t *testing.T, tool string) {
+	w := setup(t)
+	install(t, filepath.Join(w.bin, "ais"), "ais")
+	install(t, filepath.Join(w.bin, tool), tool)
+	project := filepath.Join(w.home, "app")
+	if err := os.MkdirAll(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	machine := Machine{Alias: "homeserver"}
+	conn := dial(t, w, machine)
+	var listing struct {
+		Folders []struct {
+			Path string `json:"path"`
+		} `json:"folders"`
+	}
+	callInto(t, conn, &listing, "ListFolders", "")
+	if len(listing.Folders) != 1 || listing.Folders[0].Path != project {
+		t.Fatalf("folders under home: %+v", listing)
+	}
+	var added string
+	callInto(t, conn, &added, "AddProjectFolder", project)
+	var state chatState
+	callInto(t, conn, &state, "NewChat", added, tool)
+	callInto(t, conn, nil, "SendChat", state.ID, "Help me")
+	waiting := waitFor(t, conn, state.ID, func(c chatState) bool { return len(c.Approvals) == 1 })
+
+	// The Mac sleeps or the network drops while the agent waits.
+	if err := syscall.Kill(-conn.cmd.Process.Pid, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	<-conn.Done()
+
+	again := dial(t, w, machine)
+	still := waitFor(t, again, state.ID, func(c chatState) bool { return len(c.Approvals) == 1 })
+	if still.Approvals[0].ID != waiting.Approvals[0].ID {
+		t.Fatalf("the approval changed: %+v", still.Approvals)
+	}
+	callInto(t, again, nil, "AnswerChat", state.ID, still.Approvals[0].ID, true, map[string]string{})
+	waitFor(t, again, state.ID, func(c chatState) bool {
+		return !slices.Contains([]string{"running", "waiting", "starting"}, c.Status) &&
+			slices.ContainsFunc(c.Messages, func(m struct {
+				Text string `json:"text"`
+			}) bool {
+				return m.Text == "Hello from "+tool
+			})
+	})
+	// Another turn, stopped from here.
+	callInto(t, again, nil, "SendChat", state.ID, "Once more")
+	waitFor(t, again, state.ID, func(c chatState) bool { return len(c.Approvals) == 1 })
+	callInto(t, again, nil, "StopChat", state.ID)
+	waitFor(t, again, state.ID, func(c chatState) bool { return len(c.Approvals) == 0 && c.Status != "running" && c.Status != "waiting" })
+	var chats []chatState
+	callInto(t, again, &chats, "ListChats")
+	if len(chats) != 1 || chats[0].ID != state.ID {
+		t.Fatalf("open conversations there: %+v", chats)
 	}
 }

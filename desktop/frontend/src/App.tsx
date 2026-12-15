@@ -35,6 +35,7 @@ import {
   wantedNotices,
 } from "./shell/attention";
 import Icon from "./Icon";
+import FolderBrowser from "./shell/FolderBrowser";
 import AgentMark from "./AgentMark";
 import {
   api,
@@ -201,7 +202,7 @@ export default function App({
   openSettings,
   openChat: chatToOpen = "",
   onChatOpened,
-  onLocalChat,
+  onChatElsewhere,
 }: {
   /** The other machines, for the switcher. */
   machines?: Machine[];
@@ -214,8 +215,8 @@ export default function App({
   /** A conversation to open, from a clicked notification. */
   openChat?: string;
   onChatOpened?: () => void;
-  /** Opens a conversation of This Mac's from another machine's app. */
-  onLocalChat?: (chatId: string) => void;
+  /** Opens a conversation of another machine's, from a notification. */
+  onChatElsewhere?: (machine: string, chatId: string) => void;
 } = {}) {
   // Another machine offers only some of the workspace; what it does not
   // offer is left out of the window.
@@ -226,6 +227,8 @@ export default function App({
   const away = useSinceYouLeft(chats);
   const [showNewRun, setShowNewRun] = useState(false);
   const [activeChat, setActiveChat] = useState("");
+  // The folder browser, for adding a project on another machine.
+  const [browsing, setBrowsing] = useState(false);
   // Two conversations side by side. activeChat stays the focused one; split
   // names both panes, in order. Shown on wide windows while one of them is
   // the focused conversation.
@@ -242,7 +245,8 @@ export default function App({
   >(openSettings ? "settings" : "history");
   // Terminal run tasks on the board, read while it is open, so the page's
   // counts match its columns.
-  const boardRuns = useRunTasks(page === "board");
+  // Runs are This Mac's for now; the board lists conversations anywhere.
+  const boardRuns = useRunTasks(page === "board" && can("ListRuns"));
   // Terminal runs are read only while the board is open.
   const runNeeds =
     page === "board"
@@ -438,11 +442,13 @@ export default function App({
         api.Notify(notice.title, notice.body, notice.chatId).catch(() => {});
   }, [chats]);
   // A clicked notification opens its conversation, reopening it if needed.
-  const openFromBanner = useRef<(chatId: string) => void>(() => {});
-  openFromBanner.current = (chatId) => {
-    // Notifications are about This Mac's conversations.
-    if (!local) {
-      onLocalChat?.(chatId);
+  const openFromBanner = useRef<(machine: string, chatId: string) => void>(
+    () => {},
+  );
+  openFromBanner.current = (machine, chatId) => {
+    // A conversation on a machine the window is not showing: show it first.
+    if (machine !== currentMachine().id) {
+      onChatElsewhere?.(machine, chatId);
       return;
     }
     setShowRuns(false);
@@ -455,24 +461,26 @@ export default function App({
         .catch((e) => setError(errorText(e)));
   };
   useEffect(
-    () => onNotificationOpen((chatId) => openFromBanner.current(chatId)),
+    () =>
+      onNotificationOpen((machine, chatId) =>
+        openFromBanner.current(machine, chatId),
+      ),
     [],
   );
   // A notification clicked while another machine was shown.
   useEffect(() => {
     if (!chatToOpen) return;
-    openFromBanner.current(chatToOpen);
+    openFromBanner.current(currentMachine().id, chatToOpen);
     onChatOpened?.();
-    // Once, when the app is drawn for This Mac.
+    // Once, when the app is drawn for the machine.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // A scheduled task opened a conversation: list it without switching to it,
   // and say so if nobody is looking.
   useEffect(
     () =>
-      // Scheduled tasks run on This Mac.
+      // Only the shown machine's tasks arrive here.
       onScheduleStarted((chat) => {
-        if (!onThisMac()) return;
         setChats((items) =>
           items.some((item) => item.id === chat.id) ? items : [...items, chat],
         );
@@ -1039,19 +1047,26 @@ export default function App({
       setError(errorText(e));
     }
   }
+  async function projectAdded(path: string) {
+    setProject(path);
+    setNewProject(path);
+    setQuery("");
+    await refresh();
+  }
   async function pickProject() {
     if (operation.current) return;
+    // Another machine's folders are listed in the window: the Mac's folder
+    // dialog cannot look there.
+    if (!can("PickProject")) {
+      setBrowsing(true);
+      return;
+    }
     operation.current = true;
     setBusy(true);
     setError("");
     try {
       const path = await api.PickProject();
-      if (path) {
-        setProject(path);
-        setNewProject(path);
-        setQuery("");
-        await refresh();
-      }
+      if (path) await projectAdded(path);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -1099,7 +1114,7 @@ export default function App({
         return;
       }
       const live = fresh
-        ? newCopy
+        ? newCopy && can("NewChatInCopy")
           ? await api.NewChatInCopy(newProject, newTool)
           : await api.NewChat(newProject, newTool)
         : await api.ResumeChat(selected!.key);
@@ -1140,8 +1155,12 @@ export default function App({
     !!snapshot?.projects.find(
       (p) => p.path === selected.project && p.available,
     );
+  // Comparing and planning with both agents run in work copies, which
+  // another machine does not offer yet.
   const bothAgents =
-    !!snapshot && snapshot.tools.filter((t) => t.available).length >= 2;
+    can("StartComparison") &&
+    !!snapshot &&
+    snapshot.tools.filter((t) => t.available).length >= 2;
   const canStart =
     !!newProject &&
     !!snapshot?.projects.find((p) => p.path === newProject && p.available) &&
@@ -1184,7 +1203,7 @@ export default function App({
       resume: can("ResumeChat"),
       annotate: can("AnnotateSession"),
       start: can("NewChat"),
-      chooseProject: local,
+      chooseProject: can("PickProject") || can("AddProjectFolder"),
     },
   };
   const switcher =
@@ -1214,7 +1233,11 @@ export default function App({
           setProject(path);
           setQuery("");
         }}
-        onAddProject={local ? () => void pickProject() : undefined}
+        onAddProject={
+          can("PickProject") || can("AddProjectFolder")
+            ? () => void pickProject()
+            : undefined
+        }
         onSearch={() => setShowPalette(true)}
         usage={usage.overview?.agents}
         page={activeChat ? "" : page}
@@ -1314,7 +1337,7 @@ export default function App({
                 {page === "settings"
                   ? local
                     ? "Appearance, agents and shortcuts for this Mac."
-                    : `Appearance and shortcuts for this Mac, and the agents on ${currentMachine().label}.`
+                    : `Appearance for this Mac; agents and tasks on ${currentMachine().label}.`
                   : page === "usage"
                     ? "Each agent's plan limits and when they reset, and how much the agents worked in ais."
                     : page === "github"
@@ -1327,10 +1350,10 @@ export default function App({
                           : project ||
                             (local
                               ? historySummary(snapshot)
-                              : `${historySummary(snapshot)} · on ${currentMachine().label}, read-only`)}
+                              : `${historySummary(snapshot)} · on ${currentMachine().label}`)}
               </p>
             </div>
-            {page === "board" && (
+            {page === "board" && can("ListRuns") && (
               <div className="workspace-actions">
                 <button
                   className="button secondary"
@@ -1518,7 +1541,9 @@ export default function App({
             checking={loading}
             projects={snapshot?.projects || []}
             project={project}
-            onOpenChat={(chatId) => openFromBanner.current(chatId)}
+            onOpenChat={(chatId) =>
+              openFromBanner.current(currentMachine().id, chatId)
+            }
             focusSection={settingsSection}
             onMachinesChanged={onMachinesChanged}
             onCheck={() => {
@@ -1698,7 +1723,7 @@ export default function App({
                 </select>
               </label>
             )}
-            {!newCompare && !newPipeline && (
+            {!newCompare && !newPipeline && can("NewChatInCopy") && (
               <label className="new-task-copy">
                 <input
                   type="checkbox"
@@ -1762,6 +1787,15 @@ export default function App({
             </button>
           </div>
         </div>
+      )}
+      {browsing && (
+        <FolderBrowser
+          onCancel={() => setBrowsing(false)}
+          onChosen={(path) => {
+            setBrowsing(false);
+            void projectAdded(path).catch((e) => setError(errorText(e)));
+          }}
+        />
       )}
     </div>
   );

@@ -42,12 +42,29 @@ func TestAgentHealth(t *testing.T) {
 		t.Fatalf("an unreadable version: %+v", broken)
 	}
 
+	// Signed out: each agent says how to sign in; an unknown answer says nothing.
+	claudeOut := fakeTool(t, `case "$1 $2" in "auth status") echo '{"loggedIn": false, "authMethod": "none"}'; exit 1;; *) echo "2.1.400";; esac`).health(ctx, "claude")
+	if !strings.Contains(claudeOut.SignIn, "sign in with /login") || claudeOut.Problem != "" {
+		t.Fatalf("claude signed out: %+v", claudeOut)
+	}
+	claudeIn := fakeTool(t, `case "$1 $2" in "auth status") echo '{"loggedIn": true}';; *) echo "2.1.400";; esac`).health(ctx, "claude")
+	if claudeIn.SignIn != "" {
+		t.Fatalf("claude signed in: %+v", claudeIn)
+	}
+	codexOut := fakeTool(t, `case "$1 $2" in "login status") echo "Not logged in"; exit 1;; *) echo "codex-cli 0.167.1";; esac`).health(ctx, "codex")
+	if !strings.Contains(codexOut.SignIn, "codex login --device-auth") {
+		t.Fatalf("codex signed out: %+v", codexOut)
+	}
+	if ok.SignIn != "" || same.SignIn != "" {
+		t.Fatalf("no hint without a clear answer: %+v %+v", ok, same)
+	}
+
 	// The probe passes exactly the options a conversation starts with.
 	var seen []string
 	m := newChats("")
 	t.Cleanup(m.close)
 	m.command = func(_ string, args ...string) *exec.Cmd {
-		seen = args
+		seen = append(seen, args...)
 		return exec.Command("sh", "-c", "echo 2.1.325")
 	}
 	m.health(ctx, "claude")

@@ -50,6 +50,7 @@ import {
   type Checkpoint,
   type RestoreChange,
 } from "./api";
+import { can } from "./machine";
 
 export const chatBusy = (status: string) =>
   ["running", "waiting", "stopping"].includes(status);
@@ -332,13 +333,17 @@ export default function ChatWorkspace({
   const [confirmStop, setConfirmStop] = useState(false);
   const [comparing, setComparing] = useState(false);
   const detailsToggle = useRef<HTMLButtonElement>(null);
+  // Git, reviews, checkpoints and diffs, which another machine does not
+  // offer yet.
+  const git = can("ChatChanges");
+  const reviews = can("PrepareReview");
   const showDetails = !state.review && (narrow ? detailsOpen : !detailsHidden);
   // Wide windows hide or show the panel; narrow ones open it as a drawer.
   const toggleDetails = useCallback(() => {
     if (narrow) setDetailsOpen((open) => !open);
     else onDetailsHidden?.(!detailsHidden);
   }, [narrow, detailsHidden, onDetailsHidden]);
-  const changes = useChanges(state, active && !state.review);
+  const changes = useChanges(state, active && !state.review && git);
   // Going back to a checkpoint: the files it would change are read first and
   // shown; nothing changes until the user confirms.
   const checkpointsByMessage = useMemo(
@@ -757,7 +762,7 @@ export default function ChatWorkspace({
                 </button>
               </>
             )}
-            {!state.review && (
+            {!state.review && reviews && (
               <Popover
                 label="Second opinion"
                 title="Ask the other agent to review, or compare both versions"
@@ -830,7 +835,7 @@ export default function ChatWorkspace({
                 onClick={toggleDetails}
               >
                 <Icon name="panel" size={16} />
-                {!!changes.summary?.files.length && (
+                {git && !!changes.summary?.files.length && (
                   <b className="count">{changes.summary.files.length}</b>
                 )}
               </button>
@@ -844,7 +849,7 @@ export default function ChatWorkspace({
             onSelect={onSelect}
             onOpen={onOpen}
             onReview={
-              reviewerAvailable && !busy
+              reviewerAvailable && reviews && !busy
                 ? () =>
                     void perform(async () =>
                       setDraft(await api.PrepareReview(state.id)),
@@ -941,8 +946,10 @@ export default function ChatWorkspace({
               busy={busy}
               onReuse={reuse}
               checkpoints={checkpointsByMessage}
-              onRestore={askRestore}
-              onTurnDiff={state.review ? undefined : setTurnDiff}
+              onRestore={can("RestoreCheckpoint") ? askRestore : undefined}
+              onTurnDiff={
+                state.review || !can("TurnDiff") ? undefined : setTurnDiff
+              }
               messages={hiddenHere > 0 ? listed.slice(hiddenHere) : listed}
             />
           </ChangedFilesContext.Provider>
@@ -1319,19 +1326,21 @@ export default function ChatWorkspace({
                         <strong>Attach images…</strong>
                         <small>or paste, or drop them here</small>
                       </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="popover-item"
-                        onClick={() => {
-                          close();
-                          void mentionFiles();
-                        }}
-                      >
-                        <Icon name="paperclip" size={15} />
-                        <strong>Mention files…</strong>
-                        <small>adds their paths; or type @</small>
-                      </button>
+                      {can("PickFiles") && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="popover-item"
+                          onClick={() => {
+                            close();
+                            void mentionFiles();
+                          }}
+                        >
+                          <Icon name="paperclip" size={15} />
+                          <strong>Mention files…</strong>
+                          <small>adds their paths; or type @</small>
+                        </button>
+                      )}
                     </>
                   )}
                 </Popover>

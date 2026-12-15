@@ -6,10 +6,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/caanmert/ai-session-tool/internal/remote"
+	"github.com/caanmert/ai-session-tool/internal/workspace"
 )
 
 func machinesApp(t *testing.T) *App {
@@ -52,14 +54,14 @@ func TestMachinesAreSavedOnThisMac(t *testing.T) {
 	}
 }
 
-func TestOtherMachinesAreBrowseOnly(t *testing.T) {
+func TestOtherMachinesOfferOnlyWhatIsReady(t *testing.T) {
 	a := machinesApp(t)
 	// An ssh that would fail loudly if it ran.
 	a.machines.dialer.SSH = "/nonexistent/ssh"
 	home, _ := a.SaveMachine(remote.Machine{Alias: "homeserver", Name: "Home"})
-	for _, method := range []string{"ListChats", "NewChat", "AnnotateSession", "ResumeSession"} {
+	for _, method := range []string{"Commit", "StartRun", "NewSession", "GitHubOverview", "NewChatInCopy", "StartComparison"} {
 		_, err := a.Call(home.ID, method, json.RawMessage(`[]`))
-		if err == nil || !strings.Contains(err.Error(), "is not available on Home yet") {
+		if err == nil || err.Error() != method+" is not available on Home yet" {
 			t.Errorf("%s: %v", method, err)
 		}
 	}
@@ -105,5 +107,15 @@ func TestAppVersionMatchesWailsConfig(t *testing.T) {
 	}
 	if config.Info.ProductVersion != appVersion {
 		t.Fatalf("wails.json says %s, appVersion is %s", config.Info.ProductVersion, appVersion)
+	}
+}
+
+// Every method offered on another machine exists in the workspace.
+func TestRemoteMethodsExist(t *testing.T) {
+	methods := workspace.NewDispatcher(&workspace.Workspace{}).Methods()
+	for _, method := range remoteMethods {
+		if !slices.Contains(methods, method) {
+			t.Errorf("%s is not a workspace method", method)
+		}
 	}
 }

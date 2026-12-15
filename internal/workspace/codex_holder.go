@@ -8,18 +8,20 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/caanmert/ai-session-tool/internal/procfs"
 	"github.com/caanmert/ai-session-tool/internal/provider/codex"
 )
 
 // Codex lets one program write to a conversation at a time; the writer keeps
 // the conversation's rollout file open for writing. Before a message is sent,
 // and while a conversation is shown, ais checks read-only, with macOS's lsof,
-// whether another program holds it. Any failure means "nobody": a check that
-// cannot run never blocks sending.
+// whether another program holds it, or on Linux with /proc. Any failure means
+// "nobody": a check that cannot run never blocks sending.
 
 // safeThread is a Codex conversation ID that can go into a file pattern.
 var safeThread = regexp.MustCompile(`^[0-9A-Za-z-]{8,64}$`)
@@ -39,6 +41,9 @@ func codexRollout(thread string) string {
 // listOpeners runs lsof for one file: field output with each process's ID,
 // command and access mode. Replaced in tests.
 var listOpeners = func(ctx context.Context, file string) ([]byte, error) {
+	if runtime.GOOS == "linux" {
+		return procOpeners(file)
+	}
 	out, err := exec.CommandContext(ctx, "/usr/sbin/lsof", "-w", "-Fpca", "--", file).Output()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && exit.ExitCode() == 1 && len(out) == 0 {
@@ -50,6 +55,16 @@ var listOpeners = func(ctx context.Context, file string) ([]byte, error) {
 // describeProcess returns a process's parent, terminal and command line.
 // Replaced in tests.
 var describeProcess = func(ctx context.Context, pid int) (parent int, tty, command string, err error) {
+	if runtime.GOOS == "linux" {
+		p, err := procfs.Describe(pid)
+		if err != nil {
+			return 0, "", "", err
+		}
+		if p.HasTerminal {
+			tty = "tty"
+		}
+		return p.Parent, tty, p.CommandLine, nil
+	}
 	out, err := exec.CommandContext(ctx, "/bin/ps", "-o", "ppid=,tty=,command=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return 0, "", "", err
@@ -60,6 +75,23 @@ var describeProcess = func(ctx context.Context, pid int) (parent int, tty, comma
 	}
 	parent, err = strconv.Atoi(fields[0])
 	return parent, fields[1], strings.Join(fields[2:], " "), err
+}
+
+// procOpeners reads a file's openers from /proc, in the form lsof -Fpca
+// gives them.
+func procOpeners(file string) ([]byte, error) {
+	if real, err := filepath.EvalSymlinks(file); err == nil {
+		file = real
+	}
+	open, err := procfs.Openers(os.Getuid(), file)
+	if err != nil {
+		return nil, err
+	}
+	var out strings.Builder
+	for _, o := range open {
+		fmt.Fprintf(&out, "p%d\nc%s\na%s\n", o.PID, o.Command, o.Mode)
+	}
+	return []byte(out.String()), nil
 }
 
 // writers lists the processes, other than this one, that have file open for

@@ -3,6 +3,7 @@ package workspace
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -28,6 +29,9 @@ type AgentHealth struct {
 	Tested string `json:"tested"`
 	// Problem is set when the tool rejects an option ais depends on.
 	Problem string `json:"problem,omitempty"`
+	// SignIn says how to sign in, when the agent reports that it is not
+	// signed in on this machine.
+	SignIn string `json:"signIn,omitempty"`
 }
 
 var versionPattern = regexp.MustCompile(`\d+\.\d+\.\d+`)
@@ -79,7 +83,30 @@ func (m *chatManager) health(ctx context.Context, tool string) AgentHealth {
 		}
 		result.Problem = "This version rejects an option ais relies on, so conversations may not start: " + shorten(detail, 300)
 	}
+	result.SignIn = m.signIn(ctx, tool)
 	return result
+}
+
+// signIn asks the agent, without contacting a model, whether it is signed
+// in, and says how to sign in when it clearly is not. An answer it cannot
+// read, as from a version without the command, gives no hint.
+func (m *chatManager) signIn(ctx context.Context, tool string) string {
+	switch tool {
+	case "claude":
+		out, _ := m.run(ctx, tool, "auth", "status", "--json")
+		var status struct {
+			LoggedIn *bool `json:"loggedIn"`
+		}
+		if json.Unmarshal([]byte(strings.TrimSpace(out)), &status) == nil && status.LoggedIn != nil && !*status.LoggedIn {
+			return "Claude Code is not signed in on this machine. Run claude there, in a terminal or over SSH, and sign in with /login."
+		}
+	case "codex":
+		out, err := m.run(ctx, tool, "login", "status")
+		if err != nil && strings.Contains(strings.ToLower(out), "not logged in") {
+			return "Codex is not signed in on this machine. Run codex login --device-auth there, in a terminal or over SSH, and follow the link it shows."
+		}
+	}
+	return ""
 }
 
 // AgentHealth checks each installed agent's version and whether it still

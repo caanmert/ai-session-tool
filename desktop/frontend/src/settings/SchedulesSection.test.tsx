@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Backend, Schedule } from "../api";
 import SchedulesSection, { lastText, whenText } from "./SchedulesSection";
 import { fakeDesktop } from "../fakeDesktop";
+import { LOCAL, showMachine } from "../machine";
 
 const task: Schedule = {
   id: "t1",
@@ -183,4 +184,41 @@ test("opens the conversation of the latest run", async () => {
     await screen.findByRole("button", { name: "Open conversation" }),
   );
   expect(onOpenChat).toHaveBeenCalledWith("chat-1");
+});
+
+test("on another machine, a task's project is chosen from its folders", async () => {
+  showMachine("m-home", "Home", [
+    "Schedules",
+    "ListFolders",
+    "AddProjectFolder",
+  ]);
+  try {
+    backend.ListFolders = vi.fn().mockResolvedValue({
+      path: "/home/me",
+      parent: "/home",
+      home: "/home/me",
+      folders: [],
+      truncated: false,
+    });
+    backend.AddProjectFolder = vi.fn().mockResolvedValue("/home/me");
+    render(<SchedulesSection tools={tools} projects={projects} />);
+    await screen.findByText("Evening review");
+    await userEvent.click(screen.getByRole("button", { name: "New task" }));
+    await userEvent.click(screen.getByRole("button", { name: "Choose…" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Choose a project folder on Home",
+    });
+    expect(await within(dialog).findByText("No folders in ~.")).toBeVisible();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Use ~" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: /Project/ })).toHaveValue(
+        "/home/me",
+      ),
+    );
+    expect(backend.PickProject).not.toHaveBeenCalled();
+  } finally {
+    showMachine(LOCAL, "This Mac", null);
+  }
 });

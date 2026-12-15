@@ -745,11 +745,14 @@ launching a provider or tmux. `AIS_SCREENSHOT_DIR` chooses an output directory.
 
 ## Other machines
 
-The app can show another computer's Claude Code and Codex sessions, such as a
-Linux home server reached over Tailscale. For now another machine is
-**read-only**: you can list, search and preview its conversations; starting,
-continuing and changing work there comes later. This Mac needs no setup and stays
-the default.
+The app can work on another computer's Claude Code and Codex, such as a Linux
+home server reached over Tailscale. On another machine you can browse and
+search its sessions, start and continue conversations with its agents, answer
+their approvals, and use its saved prompts, project instructions, skills,
+usage, spending limits and scheduled tasks. Git (changes, commits, pull
+requests), reviews, checkpoints, work copies, comparisons, parallel and terminal
+runs, project commands and GitHub are This Mac's for now and are left out of the
+window for another machine. This Mac needs no setup and stays the default.
 
 **Set up the machine once:**
 
@@ -757,7 +760,10 @@ the default.
    example into `~/.local/bin`, or with
    `go install github.com/caanmert/ai-session-tool/cmd/ais@latest`, which puts it
    in `~/go/bin`. Install the agents you use there and sign in to them on that
-   machine.
+   machine, over SSH if you like: run `claude` and sign in with `/login`, and
+   run `codex login --device-auth`, which shows a link and code to open in a
+   browser on any device. Settings → Agents says when an agent there is not
+   signed in.
 2. Make sure `ssh <host>` works in Terminal on this Mac **without a password
    prompt**: with a key, an SSH agent such as 1Password's, or Tailscale SSH. A
    `Host` entry in `~/.ssh/config` gives it a short name:
@@ -789,6 +795,20 @@ user's `ais daemon` when needed; see [the daemon](USAGE.md#the-daemon-for-the-de
 This Mac keeps only the machine settings (`machines.json` in the ais data
 directory) and its own window state: drafts and layout are kept per machine.
 Everything else stays on the machine.
+
+**Working there.** Add a project with **+** or **Browse…** in New task: the
+window lists the machine's folders, starting at your home folder, with Git
+repositories marked, and you can type a path. Conversations run in that
+machine's `ais daemon`, so a turn keeps going when the Mac sleeps, the network
+drops or the app quits; open the machine again to see where it is and answer
+what waits for you. Images you attach are sent over the connection. Type `@` to
+mention a file there; the Mac's file dialog and Finder are not offered for
+another machine. Scheduled tasks you add for a machine run there, on its clock.
+Its daemon keeps running while a task is turned on; it stops after 10 idle
+minutes only when no task is on, no agent works and no window is connected. It
+does not start by itself after the machine restarts, so after a restart tasks
+wait until the app connects again. Notifications name their conversation's machine: clicking one
+shows that machine.
 
 When a machine can't be shown, the window says why, with the end of ssh's own
 message: the host could not be found or reached, it refused the login, its host
@@ -935,6 +955,17 @@ These are backend integration checks, not native window automation. Before relea
 also manually check folder selection, tab switching, resizing, quit confirmation,
 and the rendered live chat, approval and review controls in the macOS app.
 
+For another machine, check once against a real Linux host with both agents
+signed in (`ais` and the agents installed as in [Other machines](#other-machines)):
+add the machine and **Test connection**; add a project with the folder browser;
+start a Claude Code and a Codex conversation, attach an image, mention a file
+with `@` and answer an approval; while one works, turn Wi-Fi off or quit the
+app, then reconnect and see the turn finished or waiting; run a scheduled task
+now and see its conversation appear; and check that `ais daemon status` on the
+machine lists the running agents. The automated stand-in is
+`TestChatOverSSHOutlivesTheConnection` in `internal/remote`, which runs a fake
+Claude Code through a fake `ssh`.
+
 ### Reproduce the screenshots
 
 With Google Chrome installed, start `npm run dev -- --port 5183` in
@@ -965,8 +996,9 @@ cross-provider review/fix workflow and parallel-run dashboard on macOS. Titles,
 pins and tags can be edited from the History preview; they are ais annotations
 shared with the CLI, and the agent's own transcript is not changed. The paperclip
 in the composer adds the paths of chosen files to your message; the agent opens
-them itself and nothing is uploaded. Other machines can be browsed over SSH; working on them from the
-app is in progress ([#221](https://github.com/caanmert/ai-session-tool/issues/221)).
+them itself and nothing is uploaded. Other machines are reached over SSH, with
+conversations, prompts and scheduled tasks there; Git, reviews, copies and runs
+on them are in progress ([#221](https://github.com/caanmert/ai-session-tool/issues/221)).
 Image and binary attachments, full provider
 slash-command
 parity, Windows/Linux support, and signed releases remain

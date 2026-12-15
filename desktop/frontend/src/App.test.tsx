@@ -133,6 +133,8 @@ beforeEach(() => {
       truncated: false,
     }),
     PickProject: vi.fn().mockResolvedValue(""),
+    ListFolders: vi.fn(),
+    AddProjectFolder: vi.fn(),
     NewChat: vi.fn().mockResolvedValue(live),
     ResumeChat: vi.fn().mockResolvedValue(live),
     ListChats: vi.fn().mockResolvedValue([]),

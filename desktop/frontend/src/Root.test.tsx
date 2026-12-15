@@ -42,6 +42,20 @@ const browse = [
   "SearchMessages",
   "Transcript",
 ];
+// What a machine offers for conversations, as the app asks it to.
+const conversations = [
+  ...browse,
+  "AddProjectFolder",
+  "ListFolders",
+  "ListChats",
+  "NewChat",
+  "ResumeChat",
+  "ReopenChat",
+  "AnnotateSession",
+  "UsageLimits",
+  "Schedules",
+  "SavedPrompts",
+];
 const info: MachineInfo = {
   machine: home,
   version: "0.1.0",
@@ -54,10 +68,12 @@ const info: MachineInfo = {
 let calls: { machine: string; method: string; args: unknown[] }[];
 let app: Record<string, ReturnType<typeof vi.fn>>;
 let lost: (event: unknown) => void;
+let events: Record<string, (event: unknown) => void>;
 
 beforeEach(() => {
   calls = [];
   lost = () => {};
+  events = {};
   window.localStorage.clear();
   showMachine(LOCAL, "This Mac", null);
   const local: Record<string, unknown> = {
@@ -78,9 +94,22 @@ beforeEach(() => {
       truncated: false,
     },
     Search: ["codex/srv2"],
+    ListChats: [],
+    UsageLimits: { agents: [] },
+    ListFolders: (dir: string) => ({
+      path: dir || "/home/me",
+      parent: "/home",
+      home: "/home/me",
+      folders: dir
+        ? []
+        : [{ name: "app", path: "/home/me/app", project: true }],
+      truncated: false,
+    }),
+    AddProjectFolder: "/home/me/app",
   };
   app = {
     Machines: vi.fn().mockResolvedValue([home]),
+    PickProject: vi.fn(),
     ConnectMachine: vi.fn().mockResolvedValue(info),
     SetAttention: vi.fn().mockResolvedValue(undefined),
     SetAppearance: vi.fn().mockResolvedValue(undefined),
@@ -89,13 +118,15 @@ beforeEach(() => {
       const answers = machine === LOCAL ? local : remote;
       if (!(method in answers))
         throw new Error(`${method} is not available on ${machine}`);
-      return answers[method];
+      const answer = answers[method];
+      return typeof answer === "function" ? answer(...args) : answer;
     }),
   };
   window.go = { main: { App: app as unknown as DesktopApp } };
   window.runtime = {
     EventsOn: (name, callback) => {
       if (name === "machine:lost") lost = callback;
+      events[name] = callback;
       return () => {};
     },
   };
@@ -115,7 +146,7 @@ describe("other machines", () => {
     expect(calls.every((c) => c.machine === LOCAL)).toBe(true);
   });
 
-  it("switches to another machine, browse-only, and back", async () => {
+  it("switches to a machine that can only be browsed, and back", async () => {
     render(<Root />);
     await screen.findByRole("heading", { name: "On the Mac" });
     const switcher = await screen.findByRole("combobox", { name: "Machine" });
@@ -131,7 +162,7 @@ describe("other machines", () => {
         args: ["claude/srv"],
       }),
     );
-    expect(screen.getByText(/on Home, read-only/)).toBeVisible();
+    expect(screen.getByText(/· on Home/)).toBeVisible();
     // Only what the machine offers is shown.
     expect(screen.queryByRole("button", { name: /New task/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Board" })).toBeNull();
@@ -257,5 +288,97 @@ describe("other machines", () => {
       screen.queryByRole("heading", { name: "Spending limits" }),
     ).toBeNull();
     expect(screen.getByText(/agents installed on Home/)).toBeVisible();
+  });
+
+  it("starts conversations on a machine that offers them", async () => {
+    app.ConnectMachine.mockResolvedValue({ ...info, methods: conversations });
+    window.localStorage.setItem("ais:machine:v1", "m-home");
+    render(<Root />);
+    await screen.findByRole("heading", { name: "On the server" });
+    expect(screen.getByRole("button", { name: /New task/ })).toBeVisible();
+    // What needs Git or GitHub there comes later; the board lists its
+    // conversations without runs.
+    expect(screen.queryByRole("button", { name: "Issues & PRs" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Board" }));
+    expect(
+      screen.queryByRole("button", { name: /New parallel run/ }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /History/ }));
+    // A project is chosen from the machine's own folders.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add project folder" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Choose a project folder on Home",
+    });
+    await within(dialog).findByRole("button", { name: /app/ });
+    expect(within(dialog).getByText("Git")).toBeVisible();
+    await userEvent.click(within(dialog).getByRole("button", { name: /app/ }));
+    expect(calls).toContainEqual({
+      machine: "m-home",
+      method: "ListFolders",
+      args: ["/home/me/app"],
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Use ~/app" }),
+    );
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        machine: "m-home",
+        method: "AddProjectFolder",
+        args: ["/home/me/app"],
+      }),
+    );
+    expect(app.PickProject).not.toHaveBeenCalled();
+    expect(
+      calls.every((c) => c.machine === "m-home" || c.machine === LOCAL),
+    ).toBe(true);
+    expect(
+      calls
+        .filter((c) => c.machine === "m-home")
+        .every((c) => conversations.includes(c.method)),
+    ).toBe(true);
+  });
+
+  it("opens a notified conversation on its machine", async () => {
+    app.ConnectMachine.mockResolvedValue({ ...info, methods: conversations });
+    render(<Root />);
+    await screen.findByRole("heading", { name: "On the Mac" });
+    events["notification:open"]("m-home/chat-1");
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        machine: "m-home",
+        method: "ReopenChat",
+        args: ["chat-1"],
+      }),
+    );
+    expect(app.ConnectMachine).toHaveBeenCalledWith("m-home");
+  });
+
+  it("lists a scheduled task's conversation only on its machine", async () => {
+    const { onScheduleStarted } = await import("./api");
+    const started: string[] = [];
+    const off = onScheduleStarted((chat) => started.push(chat.id));
+    const chat = { id: "c-1" };
+    events["schedule:started"](chat);
+    events["machine:event"]({
+      machine: "m-home",
+      name: "schedule:started",
+      data: { id: "c-2" },
+    });
+    showMachine("m-home", "Home", conversations);
+    events["schedule:started"](chat);
+    events["machine:event"]({
+      machine: "m-home",
+      name: "schedule:started",
+      data: { id: "c-3" },
+    });
+    events["machine:event"]({
+      machine: "m-other",
+      name: "schedule:started",
+      data: { id: "c-4" },
+    });
+    off();
+    expect(started).toEqual(["c-1", "c-3"]);
   });
 });

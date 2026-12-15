@@ -12,6 +12,7 @@ import (
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/caanmert/ai-session-tool/internal/daemon"
 	"github.com/caanmert/ai-session-tool/internal/workspace"
 )
 
@@ -71,6 +72,13 @@ func (a *App) startup(ctx context.Context) {
 	machines, err := newMachines(func(id string, err error) {
 		wailsruntime.EventsEmit(ctx, "machine:lost", map[string]string{"machine": id, "error": err.Error()})
 	})
+	if machines != nil {
+		// Another machine's events, such as a scheduled task starting there,
+		// name their machine.
+		machines.event = func(id string, e daemon.Event) {
+			wailsruntime.EventsEmit(ctx, "machine:event", map[string]any{"machine": id, "name": e.Name, "data": e.Data})
+		}
+	}
 	a.machines, a.machinesError = machines, err
 }
 

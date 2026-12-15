@@ -49,8 +49,12 @@ export default function Root() {
     return LOCAL;
   });
   const [connection, setConnection] = useState<Connection>({ state: "ready" });
-  // A conversation to open on This Mac, from a clicked notification.
-  const [localChat, setLocalChat] = useState("");
+  // A conversation to open once its machine is shown, from a clicked
+  // notification.
+  const [pendingChat, setPendingChat] = useState<{
+    machine: string;
+    chat: string;
+  }>();
   // Settings → Machines, to open once the app is drawn.
   const [manage, setManage] = useState(0);
   const attempt = useRef(0);
@@ -176,11 +180,11 @@ export default function Root() {
       onMachine={choose}
       onMachinesChanged={reload}
       openSettings={manage ? { id: "machines", at: manage } : undefined}
-      openChat={shown === LOCAL ? localChat : ""}
-      onChatOpened={() => setLocalChat("")}
-      onLocalChat={(chatId) => {
-        setLocalChat(chatId);
-        choose(LOCAL);
+      openChat={pendingChat?.machine === shown ? pendingChat.chat : ""}
+      onChatOpened={() => setPendingChat(undefined)}
+      onChatElsewhere={(machine, chat) => {
+        setPendingChat({ machine, chat });
+        choose(machine);
       }}
     />
   );
