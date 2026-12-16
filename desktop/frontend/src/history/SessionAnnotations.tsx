@@ -5,13 +5,13 @@ import type { AnnotationChange, Session } from "../api";
 type Change = (change: AnnotationChange) => Promise<void>;
 
 /** Title of a saved conversation with rename and pin. Names belong to ais; the
- * agent's own transcript is not changed. */
+ * agent's own transcript is not changed. Without onChange, only the title. */
 export function SessionTitle({
   session,
   onChange,
 }: {
   session: Session;
-  onChange: Change;
+  onChange?: Change;
 }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
@@ -23,6 +23,7 @@ export function SessionTitle({
     if (editing) input.current?.select();
   }, [editing]);
   async function apply(change: AnnotationChange) {
+    if (!onChange) return;
     setSaving(true);
     try {
       await onChange(change);
@@ -72,6 +73,12 @@ export function SessionTitle({
         <small>Leave empty to use the agent's own title.</small>
       </form>
     );
+  if (!onChange)
+    return (
+      <div className="title-row">
+        <h2>{session.title || "Untitled conversation"}</h2>
+      </div>
+    );
   return (
     <div className="title-row">
       <h2>{session.title || "Untitled conversation"}</h2>
@@ -101,17 +108,19 @@ export function SessionTitle({
   );
 }
 
-/** Tags of a saved conversation, with add and remove. */
+/** Tags of a saved conversation, with add and remove. Without onChange, only
+ * the tags. */
 export function SessionTags({
   session,
   onChange,
 }: {
   session: Session;
-  onChange: Change;
+  onChange?: Change;
 }) {
   const [tag, setTag] = useState("");
   const [saving, setSaving] = useState(false);
   async function apply(change: AnnotationChange) {
+    if (!onChange) return;
     setSaving(true);
     try {
       await onChange(change);
@@ -120,6 +129,14 @@ export function SessionTags({
       setSaving(false);
     }
   }
+  if (!onChange)
+    return session.tags?.length ? (
+      <div className="tags">
+        {session.tags.map((name) => (
+          <span key={name}>#{name}</span>
+        ))}
+      </div>
+    ) : null;
   return (
     <div className="tags">
       {session.tags?.map((name) => (

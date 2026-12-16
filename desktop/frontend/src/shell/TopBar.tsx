@@ -22,14 +22,16 @@ export default function TopBar({
   project: string;
   busy: boolean;
   onProject: (path: string) => void;
-  onAddProject: () => void;
+  /** Adds a project folder; absent where that is not possible. */
+  onAddProject?: () => void;
   onSearch: () => void;
   /** The sidebar is narrowed to icons. */
   rail?: boolean;
   onToggleSidebar?: () => void;
   /** Each agent's plan limits, once read. */
   usage?: AgentUsage[];
-  onUsage: () => void;
+  /** Opens Usage; absent where usage is not read. */
+  onUsage?: () => void;
   /** How many conversations wait for you, and where they are shown. */
   needs?: number;
   onNeeds?: () => void;
@@ -87,15 +89,17 @@ export default function TopBar({
             </option>
           ))}
         </select>
-        <button
-          className="icon-button"
-          aria-label="Add project folder"
-          title="Add project folder"
-          onClick={onAddProject}
-          disabled={busy}
-        >
-          <Icon name="plus" size={15} />
-        </button>
+        {onAddProject && (
+          <button
+            className="icon-button"
+            aria-label="Add project folder"
+            title="Add project folder"
+            onClick={onAddProject}
+            disabled={busy}
+          >
+            <Icon name="plus" size={15} />
+          </button>
+        )}
       </div>
       <button className="search" aria-haspopup="dialog" onClick={onSearch}>
         <Icon name="search" size={15} />
@@ -115,29 +119,31 @@ export default function TopBar({
             <span className="need-words"> need you</span>
           </button>
         )}
-        <button
-          className="usage-glance"
-          aria-label="Usage"
-          aria-current={page === "usage" ? "page" : undefined}
-          title={usageText ? `${usageText}. Open Usage` : "Usage"}
-          onClick={onUsage}
-        >
-          {glance.length ? (
-            glance.map(({ agent, worst }) => (
-              <span key={agent.tool} className={`glance ${worst.level}`}>
-                <span className="glance-bar" aria-hidden="true">
-                  <i
-                    className={agent.tool}
-                    style={{ width: `${Math.min(100, worst.percent)}%` }}
-                  />
+        {onUsage && (
+          <button
+            className="usage-glance"
+            aria-label="Usage"
+            aria-current={page === "usage" ? "page" : undefined}
+            title={usageText ? `${usageText}. Open Usage` : "Usage"}
+            onClick={onUsage}
+          >
+            {glance.length ? (
+              glance.map(({ agent, worst }) => (
+                <span key={agent.tool} className={`glance ${worst.level}`}>
+                  <span className="glance-bar" aria-hidden="true">
+                    <i
+                      className={agent.tool}
+                      style={{ width: `${Math.min(100, worst.percent)}%` }}
+                    />
+                  </span>
+                  {Math.round(worst.percent)}%
                 </span>
-                {Math.round(worst.percent)}%
-              </span>
-            ))
-          ) : (
-            <Icon name="gauge" size={17} />
-          )}
-        </button>
+              ))
+            ) : (
+              <Icon name="gauge" size={17} />
+            )}
+          </button>
+        )}
         <button
           className="icon-button"
           aria-label="Settings"

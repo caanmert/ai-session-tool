@@ -1,6 +1,7 @@
+import { machineKey } from "./machine";
 import { useState } from "react";
 
-const draftKey = (id: string) => `ais:chat-draft:v1:${id}`;
+const draftKey = (id: string) => machineKey(`ais:chat-draft:v1:${id}`);
 
 /**
  * Save text as a conversation's draft before its view exists, so the message

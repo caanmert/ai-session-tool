@@ -13,6 +13,8 @@ import SavedPromptsSection from "./SavedPromptsSection";
 import WorkCopiesSection from "./WorkCopiesSection";
 import SchedulesSection from "./SchedulesSection";
 import SpendingSection from "./SpendingSection";
+import MachinesSection from "./MachinesSection";
+import { currentMachine, onThisMac } from "../machine";
 import { type Project, toolLabel, type AgentHealth, type Tool } from "../api";
 
 const install: Record<string, string> = {
@@ -47,6 +49,7 @@ export default function Settings({
   project = "",
   onOpenChat,
   focusSection,
+  onMachinesChanged,
 }: {
   appearance: AppearanceControl;
   tools: Tool[];
@@ -60,8 +63,11 @@ export default function Settings({
   onOpenChat?: (chatId: string) => void;
   /** A section to scroll to, such as "schedules", with a changing key. */
   focusSection?: { id: string; at: number };
+  /** Machines were added, changed or removed. */
+  onMachinesChanged?: () => void;
 }) {
   const [page, setPage] = useState(SETTINGS_PAGES[0].id);
+  const local = onThisMac();
   // ⌘K opens a section: show the page it is on and bring it into view.
   useEffect(() => {
     if (!focusSection) return;
@@ -70,7 +76,8 @@ export default function Settings({
       sectionElement(focusSection.id)?.scrollIntoView?.({ block: "start" }),
     );
   }, [focusSection]);
-  const on = (id: string) => pageOf(id) === page;
+  const on = (id: string) =>
+    pageOf(id) === page && (local || !THIS_MAC_ONLY.includes(id));
   const [notify, setNotify] = useState(notificationsEnabled);
   const [needsOnly, setNeedsOnly] = useState(notifyOnlyWhenNeeded);
   const [notifyError, setNotifyError] = useState("");
@@ -169,8 +176,10 @@ export default function Settings({
             </button>
           </div>
           <p className="setting-note">
-            ais uses the agents installed on this Mac and their own sign-in. It
-            looks in your PATH, ~/.local/bin, /opt/homebrew/bin and
+            {local
+              ? "ais uses the agents installed on this Mac and their own sign-in."
+              : `ais uses the agents installed on ${currentMachine().label} and their own sign-in there.`}{" "}
+            It looks in your PATH, ~/.local/bin, /opt/homebrew/bin and
             /usr/local/bin.
           </p>
           {tools.map((tool) => {
@@ -240,6 +249,8 @@ export default function Settings({
 
         {on("copies") && <WorkCopiesSection onOpenChat={onOpenChat} />}
 
+        {on("machines") && <MachinesSection onChanged={onMachinesChanged} />}
+
         <section aria-labelledby="settings-shortcuts" hidden={!on("shortcuts")}>
           <h2 id="settings-shortcuts">Keyboard shortcuts</h2>
           <dl className="setting-group shortcut-list">
@@ -279,8 +290,27 @@ export const SETTINGS_SECTIONS: [string, string][] = [
   ["prompts", "Saved prompts"],
   ["schedules", "Scheduled tasks"],
   ["copies", "Work copies"],
+  ["machines", "Machines"],
   ["shortcuts", "Keyboard shortcuts"],
 ];
+
+/**
+ * Sections about this Mac's own workspace, left out while the window shows
+ * another machine, which can only be browsed so far.
+ */
+export const THIS_MAC_ONLY = [
+  "spending",
+  "skills",
+  "prompts",
+  "schedules",
+  "copies",
+];
+
+/** The Settings sections for the machine the window shows. */
+export const settingsSections = () =>
+  SETTINGS_SECTIONS.filter(
+    ([id]) => onThisMac() || !THIS_MAC_ONLY.includes(id),
+  );
 
 /** The pages of Settings, one shown at a time, and the sections on each. */
 export const SETTINGS_PAGES: {
@@ -298,6 +328,7 @@ export const SETTINGS_PAGES: {
   { id: "prompts", label: "Saved prompts", sections: ["prompts"] },
   { id: "schedules", label: "Scheduled tasks", sections: ["schedules"] },
   { id: "copies", label: "Work copies", sections: ["copies"] },
+  { id: "machines", label: "Machines", sections: ["machines"] },
   { id: "shortcuts", label: "Keyboard shortcuts", sections: ["shortcuts"] },
 ];
 
@@ -326,9 +357,13 @@ function SettingsNav({
   tools: Tool[];
 }) {
   const missing = tools.filter((tool) => !tool.available).length;
+  const local = onThisMac();
+  const pages = SETTINGS_PAGES.filter(
+    (p) => local || p.sections.some((id) => !THIS_MAC_ONLY.includes(id)),
+  );
   return (
     <nav className="settings-nav" aria-label="Settings sections">
-      {SETTINGS_PAGES.map(({ id, label }) => (
+      {pages.map(({ id, label }) => (
         <button
           key={id}
           type="button"

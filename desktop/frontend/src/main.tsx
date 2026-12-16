@@ -1,6 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import Root from "./Root";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./themes.css";
@@ -18,6 +18,6 @@ import "./github/github.css";
 import "./ui/motion.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <Root />
   </React.StrictMode>,
 );

@@ -1,3 +1,4 @@
+import { currentMachine } from "./machine";
 export type ToolName = "codex" | "claude";
 export type Session = {
   key: string;
@@ -968,7 +969,34 @@ export interface Backend {
   StartRun(project: string, tool: ToolName, prompts: string[]): Promise<Run>;
   StopRun(id: string): Promise<void>;
   RunAttachCommand(id: string, task: string): Promise<string>;
+  Machines(): Promise<Machine[]>;
+  SaveMachine(machine: Machine): Promise<Machine>;
+  RemoveMachine(id: string): Promise<void>;
+  TestMachine(machine: Machine): Promise<MachineInfo>;
+  ConnectMachine(id: string): Promise<MachineInfo>;
 }
+/** Another computer the app works with, reached with ssh. Only these
+ * settings are kept on this Mac. */
+export type Machine = {
+  /** Empty for a machine not saved yet. */
+  id: string;
+  /** What `ssh <alias>` connects to. */
+  alias: string;
+  /** A nickname shown instead of the alias. */
+  name?: string;
+  /** Where ais is on the machine, when not in a usual place. */
+  ais?: string;
+};
+export type MachineInfo = {
+  machine: Machine;
+  version: string;
+  protocolVersion: number;
+  os: string;
+  arch: string;
+  /** The workspace methods the window may call there. */
+  methods: string[];
+};
+export const machineLabel = (machine: Machine) => machine.name || machine.alias;
 declare global {
   interface Window {
     go?: { main: { App: DesktopApp } };
@@ -990,6 +1018,17 @@ export function onScheduleStarted(callback: (chat: ChatState) => void) {
   });
   return () => off?.();
 }
+/** Calls back when the connection to another machine ends. */
+export function onMachineLost(
+  callback: (machine: string, error: string) => void,
+) {
+  const off = window.runtime?.EventsOn?.("machine:lost", (event) => {
+    const lost = event as { machine?: unknown; error?: unknown } | undefined;
+    if (typeof lost?.machine === "string")
+      callback(lost.machine, typeof lost.error === "string" ? lost.error : "");
+  });
+  return () => off?.();
+}
 /** Calls back with a conversation's ID when its notification is clicked. */
 export function onNotificationOpen(callback: (chatId: string) => void) {
   const off = window.runtime?.EventsOn?.("notification:open", (chatId) => {
@@ -998,8 +1037,8 @@ export function onNotificationOpen(callback: (chatId: string) => void) {
   return () => off?.();
 }
 /** The methods only the window can carry out: native dialogs, Finder,
- * notifications, the Dock and appearance. Everything else is the workspace's,
- * reached through `Call`. */
+ * notifications, the Dock, appearance and the other machines. Everything
+ * else is the workspace's, reached through `Call`. */
 export const windowMethods = [
   "SetAppearance",
   "SetAttention",
@@ -1009,6 +1048,11 @@ export const windowMethods = [
   "RevealProject",
   "RevealInstruction",
   "OpenURL",
+  "Machines",
+  "SaveMachine",
+  "RemoveMachine",
+  "TestMachine",
+  "ConnectMachine",
 ] as const;
 type WindowMethod = (typeof windowMethods)[number];
 type WorkspaceMethod = Exclude<keyof Backend, WindowMethod>;
@@ -1017,8 +1061,6 @@ export type DesktopApp = Pick<Backend, WindowMethod> & {
   /** Runs a workspace method on a machine; arguments in parameter order. */
   Call(machine: string, method: string, args: unknown[]): Promise<unknown>;
 };
-/** The machine the window shows. Only this Mac so far. */
-const machine = "local";
 function backend(): DesktopApp {
   const app = window.go?.main.App;
   if (!app)
@@ -1031,7 +1073,9 @@ function call<M extends WorkspaceMethod>(
   method: M,
   args: Parameters<Backend[M]>,
 ): ReturnType<Backend[M]> {
-  return backend().Call(machine, method, args) as ReturnType<Backend[M]>;
+  return backend().Call(currentMachine().id, method, args) as ReturnType<
+    Backend[M]
+  >;
 }
 export const api: Backend = {
   SetAppearance: async (theme) => backend().SetAppearance(theme),
@@ -1169,6 +1213,11 @@ export const api: Backend = {
     call("StartRun", [project, tool, prompts]),
   StopRun: async (id) => call("StopRun", [id]),
   RunAttachCommand: async (id, task) => call("RunAttachCommand", [id, task]),
+  Machines: async () => backend().Machines(),
+  SaveMachine: async (machine) => backend().SaveMachine(machine),
+  RemoveMachine: async (id) => backend().RemoveMachine(id),
+  TestMachine: async (machine) => backend().TestMachine(machine),
+  ConnectMachine: async (id) => backend().ConnectMachine(id),
 };
 export const toolLabel = (tool: string) =>
   tool === "claude" ? "Claude Code" : "Codex";

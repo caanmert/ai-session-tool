@@ -60,6 +60,20 @@ export type HistoryProps = {
   annotate: (change: AnnotationChange) => Promise<void>;
   pickProject: () => Promise<void>;
   openNew: () => void;
+  /** What the machine the window shows allows from History. */
+  features?: {
+    resume: boolean;
+    annotate: boolean;
+    start: boolean;
+    chooseProject: boolean;
+  };
+};
+
+const everything = {
+  resume: true,
+  annotate: true,
+  start: true,
+  chooseProject: true,
 };
 
 /** Filter field, agent filter, refresh and the status filters above the list. */
@@ -206,6 +220,7 @@ export function HistoryBrowser(props: HistoryProps) {
     pickProject,
     openNew,
     historySort,
+    features = everything,
   } = props;
   return (
     <div className="session-workspace" hidden={hidden}>
@@ -341,7 +356,7 @@ export function HistoryBrowser(props: HistoryProps) {
                       : "Try a different search or clear your filters."
                   : "Start a conversation in this project and it will appear here."}
             </p>
-            {!loading && (
+            {!loading && (hasFilters || features.start) && (
               <button
                 className="text-button"
                 onClick={hasFilters ? clearFilters : openNew}
@@ -363,22 +378,27 @@ export function HistoryBrowser(props: HistoryProps) {
                     "Unknown project"}
                   {selected.gitBranch && <> / {selected.gitBranch}</>}
                 </p>
-                <button
-                  className="button primary"
-                  disabled={busy || !canResume}
-                  title={
-                    canResume
-                      ? "Continue this conversation in the app"
-                      : "The agent or project folder is unavailable"
-                  }
-                  onClick={() => void launch(false)}
-                >
-                  <Icon name="terminal" size={16} />
-                  {busy ? "Opening…" : "Continue in app"}
-                  <Icon name="arrow" size={15} />
-                </button>
+                {features.resume && (
+                  <button
+                    className="button primary"
+                    disabled={busy || !canResume}
+                    title={
+                      canResume
+                        ? "Continue this conversation in the app"
+                        : "The agent or project folder is unavailable"
+                    }
+                    onClick={() => void launch(false)}
+                  >
+                    <Icon name="terminal" size={16} />
+                    {busy ? "Opening…" : "Continue in app"}
+                    <Icon name="arrow" size={15} />
+                  </button>
+                )}
               </div>
-              <SessionTitle session={selected} onChange={annotate} />
+              <SessionTitle
+                session={selected}
+                onChange={features.annotate ? annotate : undefined}
+              />
               <div className="session-facts">
                 <span className="session-agent">
                   <AgentMark tool={selected.tool} dot />
@@ -395,7 +415,10 @@ export function HistoryBrowser(props: HistoryProps) {
                   </span>
                 )}
                 {selected.model && <span>{selected.model}</span>}
-                <SessionTags session={selected} onChange={annotate} />
+                <SessionTags
+                  session={selected}
+                  onChange={features.annotate ? annotate : undefined}
+                />
               </div>
             </div>
             <div className="messages" key={selected.key}>
@@ -455,18 +478,26 @@ export function HistoryBrowser(props: HistoryProps) {
               Your conversations.
             </h2>
             <p>
-              Select a conversation to see where you left off,
-              <br />
-              or open a project and start something new.
+              Select a conversation to see where you left off
+              {features.chooseProject && (
+                <>
+                  ,
+                  <br />
+                  or open a project and start something new
+                </>
+              )}
+              .
             </p>
-            <button
-              className="button primary"
-              onClick={() => void pickProject()}
-              disabled={busy}
-            >
-              <Icon name="folder" />
-              Choose a project
-            </button>
+            {features.chooseProject && (
+              <button
+                className="button primary"
+                onClick={() => void pickProject()}
+                disabled={busy}
+              >
+                <Icon name="folder" />
+                Choose a project
+              </button>
+            )}
           </div>
         )}
       </section>

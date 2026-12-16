@@ -8,7 +8,7 @@ import NewRunDialog from "./board/NewRunDialog";
 import { useAppearance } from "./Appearance";
 import { storeDraft } from "./useChatDraft";
 import { lastAgent, rememberAgent } from "./shell/lastAgent";
-import Settings, { SETTINGS_SECTIONS } from "./settings/Settings";
+import Settings, { settingsSections } from "./settings/Settings";
 import Board from "./board/Board";
 import {
   runTaskColumn,
@@ -48,7 +48,10 @@ import {
   type AgentHealth,
   onNotificationOpen,
   onScheduleStarted,
+  machineLabel,
+  type Machine,
 } from "./api";
+import { LOCAL, can, currentMachine, onThisMac } from "./machine";
 
 function boardSummary(chats: ChatState[], tasks: BoardRunTask[]) {
   if (!chats.length && !tasks.length)
@@ -190,7 +193,33 @@ const isSplitPair = (value: unknown): value is SplitPair | null =>
     typeof (value as SplitPair).first === "string" &&
     typeof (value as SplitPair).second === "string");
 
-export default function App() {
+export default function App({
+  machines = [],
+  machine = LOCAL,
+  onMachine,
+  onMachinesChanged,
+  openSettings,
+  openChat: chatToOpen = "",
+  onChatOpened,
+  onLocalChat,
+}: {
+  /** The other machines, for the switcher. */
+  machines?: Machine[];
+  /** The machine this app shows. */
+  machine?: string;
+  onMachine?: (id: string) => void;
+  onMachinesChanged?: () => void;
+  /** A Settings section to show, such as "machines", with a changing key. */
+  openSettings?: { id: string; at: number };
+  /** A conversation to open, from a clicked notification. */
+  openChat?: string;
+  onChatOpened?: () => void;
+  /** Opens a conversation of This Mac's from another machine's app. */
+  onLocalChat?: (chatId: string) => void;
+} = {}) {
+  // Another machine offers only some of the workspace; what it does not
+  // offer is left out of the window.
+  const local = onThisMac();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [chats, setChats] = useState<ChatState[]>([]);
   // What changed in the open conversations while the window was away.
@@ -210,7 +239,7 @@ export default function App() {
   // The page behind any open conversation: History, Terminal runs or Settings.
   const [page, setPage] = useState<
     "history" | "runs" | "settings" | "board" | "github" | "usage"
-  >("history");
+  >(openSettings ? "settings" : "history");
   // Terminal run tasks on the board, read while it is open, so the page's
   // counts match its columns.
   const boardRuns = useRunTasks(page === "board");
@@ -240,7 +269,7 @@ export default function App() {
     isBoolean,
   );
   const usage = useUsageLimits(
-    !!snapshot?.tools.some((tool) => tool.available),
+    !!snapshot?.tools.some((tool) => tool.available) && can("UsageLimits"),
   );
   const showRuns = page === "runs";
   const otherPage = page !== "history";
@@ -313,10 +342,9 @@ export default function App() {
   const [showNew, setShowNew] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   // A Settings section chosen from ⌘K, scrolled to when Settings shows.
-  const [settingsSection, setSettingsSection] = useState<{
-    id: string;
-    at: number;
-  }>();
+  const [settingsSection, setSettingsSection] = useState<
+    { id: string; at: number } | undefined
+  >(openSettings);
   const [closingChat, setClosingChat] = useState("");
   const closingOperation = useRef(false);
   const [newProject, setNewProject] = useState("");
@@ -360,6 +388,7 @@ export default function App() {
     };
   }, [refresh]);
   useEffect(() => {
+    if (!can("ListChats")) return;
     let active = true;
     api
       .ListChats()
@@ -411,6 +440,11 @@ export default function App() {
   // A clicked notification opens its conversation, reopening it if needed.
   const openFromBanner = useRef<(chatId: string) => void>(() => {});
   openFromBanner.current = (chatId) => {
+    // Notifications are about This Mac's conversations.
+    if (!local) {
+      onLocalChat?.(chatId);
+      return;
+    }
     setShowRuns(false);
     setPage("history");
     if (chats.some((chat) => chat.id === chatId)) setActiveChat(chatId);
@@ -424,11 +458,21 @@ export default function App() {
     () => onNotificationOpen((chatId) => openFromBanner.current(chatId)),
     [],
   );
+  // A notification clicked while another machine was shown.
+  useEffect(() => {
+    if (!chatToOpen) return;
+    openFromBanner.current(chatToOpen);
+    onChatOpened?.();
+    // Once, when the app is drawn for This Mac.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A scheduled task opened a conversation: list it without switching to it,
   // and say so if nobody is looking.
   useEffect(
     () =>
+      // Scheduled tasks run on This Mac.
       onScheduleStarted((chat) => {
+        if (!onThisMac()) return;
         setChats((items) =>
           items.some((item) => item.id === chat.id) ? items : [...items, chat],
         );
@@ -630,7 +674,16 @@ export default function App() {
   // only shows it in History; it never starts or resumes an agent.
   const commands = useMemo<Command[]>(() => {
     const folder = (path: string) => basename(path);
-    return [
+    // Actions that need a method the machine may not offer.
+    const needs: Record<string, string> = {
+      new: "NewChat",
+      runs: "ListRuns",
+      board: "ListChats",
+      github: "GitHubOverview",
+      usage: "UsageLimits",
+      saved: "ListSavedChats",
+    };
+    const all: Command[] = [
       {
         id: "new",
         group: "Actions",
@@ -703,7 +756,7 @@ export default function App() {
           setPage("settings");
         },
       },
-      ...SETTINGS_SECTIONS.map(([section, name]) => ({
+      ...settingsSections().map(([section, name]) => ({
         id: `settings-${section}`,
         group: "Actions",
         label: `Settings: ${name}`,
@@ -721,6 +774,17 @@ export default function App() {
         icon: "folder",
         run: () => setShowLibrary(true),
       },
+      ...(machines.length && onMachine
+        ? [{ id: LOCAL, alias: "This Mac" }, ...machines]
+            .filter((m) => m.id !== machine)
+            .map((m): Command => ({
+              id: `machine-${m.id}`,
+              group: "Machines",
+              label: `Show ${m.id === LOCAL ? "This Mac" : machineLabel(m)}`,
+              icon: "globe",
+              run: () => onMachine(m.id),
+            }))
+        : []),
       ...(wide && activeChat && !otherPage
         ? chats
             .filter((chat) => chat.id !== activeChat && chat.id !== besideChat)
@@ -790,10 +854,16 @@ export default function App() {
         },
       })),
     ];
+    return all.filter(
+      (command) => !needs[command.id] || can(needs[command.id]),
+    );
     // openBeside and closePane are new each render; they read split and
     // activeChat, which are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    machines,
+    machine,
+    onMachine,
     chats,
     snapshot,
     openNew,
@@ -918,7 +988,8 @@ export default function App() {
       (event.metaKey || event.ctrlKey) &&
       event.key.toLowerCase() === "n" &&
       !showNew &&
-      snapshot
+      snapshot &&
+      can("NewChat")
     ) {
       event.preventDefault();
       openNew();
@@ -1063,6 +1134,7 @@ export default function App() {
     }
   }
   const canResume =
+    can("ResumeChat") &&
     !!selected &&
     !!snapshot?.tools.find((t) => t.name === selected.tool && t.available) &&
     !!snapshot?.projects.find(
@@ -1108,7 +1180,26 @@ export default function App() {
     pickProject,
     openNew,
     historySort,
+    features: {
+      resume: can("ResumeChat"),
+      annotate: can("AnnotateSession"),
+      start: can("NewChat"),
+      chooseProject: local,
+    },
   };
+  const switcher =
+    machines.length > 0 && onMachine
+      ? {
+          machines,
+          machine,
+          onMachine,
+          onManage: () => {
+            setActiveChat("");
+            setPage("settings");
+            setSettingsSection({ id: "machines", at: Date.now() });
+          },
+        }
+      : undefined;
 
   return (
     <div className={`app-shell ${rail ? "rail" : ""}`}>
@@ -1123,14 +1214,18 @@ export default function App() {
           setProject(path);
           setQuery("");
         }}
-        onAddProject={() => void pickProject()}
+        onAddProject={local ? () => void pickProject() : undefined}
         onSearch={() => setShowPalette(true)}
         usage={usage.overview?.agents}
         page={activeChat ? "" : page}
-        onUsage={() => {
-          setActiveChat("");
-          setPage("usage");
-        }}
+        onUsage={
+          can("UsageLimits")
+            ? () => {
+                setActiveChat("");
+                setPage("usage");
+              }
+            : undefined
+        }
         onSettings={() => {
           setActiveChat("");
           setPage("settings");
@@ -1157,20 +1252,34 @@ export default function App() {
         rail={rail}
         folded={folded}
         onFold={fold}
-        onBoard={() => {
-          setActiveChat("");
-          setPage("board");
-        }}
-        onIssues={() => {
-          setActiveChat("");
-          setPage("github");
-        }}
+        switcher={switcher}
+        onExpand={() => setRail(false)}
+        onBoard={
+          can("ListChats")
+            ? () => {
+                setActiveChat("");
+                setPage("board");
+              }
+            : undefined
+        }
+        onIssues={
+          can("GitHubOverview")
+            ? () => {
+                setActiveChat("");
+                setPage("github");
+              }
+            : undefined
+        }
         usage={usage.overview?.agents}
-        onUsage={() => {
-          setActiveChat("");
-          setPage("usage");
-        }}
-        onNew={openNew}
+        onUsage={
+          can("UsageLimits")
+            ? () => {
+                setActiveChat("");
+                setPage("usage");
+              }
+            : undefined
+        }
+        onNew={can("NewChat") ? openNew : undefined}
         onHistory={showHistory}
         onSelectChat={(id) => {
           setShowRuns(false);
@@ -1203,7 +1312,9 @@ export default function App() {
               </h1>
               <p title={project}>
                 {page === "settings"
-                  ? "Appearance, agents and shortcuts for this Mac."
+                  ? local
+                    ? "Appearance, agents and shortcuts for this Mac."
+                    : `Appearance and shortcuts for this Mac, and the agents on ${currentMachine().label}.`
                   : page === "usage"
                     ? "Each agent's plan limits and when they reset, and how much the agents worked in ais."
                     : page === "github"
@@ -1213,7 +1324,10 @@ export default function App() {
                         : showRuns
                           ? project ||
                             "Runs started with ais run in the terminal. Watch them and review their changes."
-                          : project || historySummary(snapshot)}
+                          : project ||
+                            (local
+                              ? historySummary(snapshot)
+                              : `${historySummary(snapshot)} · on ${currentMachine().label}, read-only`)}
               </p>
             </div>
             {page === "board" && (
@@ -1234,7 +1348,7 @@ export default function App() {
                 </button>
               </div>
             )}
-            {page === "history" && (
+            {page === "history" && can("ListSavedChats") && (
               <button
                 className="button secondary"
                 onClick={() => setShowLibrary(true)}
@@ -1406,6 +1520,7 @@ export default function App() {
             project={project}
             onOpenChat={(chatId) => openFromBanner.current(chatId)}
             focusSection={settingsSection}
+            onMachinesChanged={onMachinesChanged}
             onCheck={() => {
               void refresh();
               checkHealth();

@@ -435,3 +435,49 @@
   width: auto;
   margin-left: auto;
 }
+/* Machines: the form's hints, the connection test and the setup steps. */
+.machine-form > small {
+  margin-top: -4px;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--muted);
+}
+.machine-form code,
+.machine-steps code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.machine-test {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-card);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.machine-test.ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+.machine-test.failed {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.machine-test.testing {
+  color: var(--muted);
+}
+.setting-subheading {
+  margin: 20px 0 4px;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.machine-steps {
+  padding-left: 20px;
+}
+.machine-steps li + li {
+  margin-top: 4px;
+}

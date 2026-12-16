@@ -1073,3 +1073,89 @@ button.search:hover {
 .needs-group .session-item small > .session-state {
   flex-shrink: 0;
 }
+/* The machine the window shows, at the top of the sidebar. */
+.machine-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: var(--muted);
+}
+.machine-switcher select {
+  flex: 1;
+  min-width: 0;
+}
+.machine-switcher.remote {
+  color: var(--text);
+}
+.machine-switcher.compact {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+}
+.machine-switcher.compact:hover {
+  background: var(--surface-hover);
+}
+.sidebar.rail .machine-switcher.compact {
+  align-self: center;
+}
+.rail-agent[role="img"]:hover {
+  background: transparent;
+}
+/* Connecting to another machine, or why it can't be shown. */
+.machine-status {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 14px 18px;
+  background: var(--canvas);
+  color: var(--text);
+}
+.machine-status > .machine-switcher {
+  max-width: 260px;
+}
+.machine-status-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 10px;
+  max-width: 620px;
+  margin: 0 auto;
+  text-align: center;
+  color: var(--muted);
+}
+.machine-status-body h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+.machine-status-body p {
+  margin: 0;
+  line-height: 1.55;
+}
+.machine-status-error {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.machine-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}

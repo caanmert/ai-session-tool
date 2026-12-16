@@ -10,6 +10,7 @@ import {
 import { resetClock, tightest } from "../usage/limits";
 import OpenSessions, { busyChat } from "./OpenSessions";
 import SectionToggle from "./SectionToggle";
+import MachineSwitcher from "./MachineSwitcher";
 
 /** The key a folded "Agents" section is remembered under. */
 export const AGENTS_SECTION = "agents";
@@ -110,6 +111,8 @@ export default function Sidebar({
   rail = false,
   folded = [],
   onFold = () => {},
+  switcher,
+  onExpand,
   onNew,
   onHistory,
   onBoard,
@@ -135,13 +138,18 @@ export default function Sidebar({
   /** Sections folded away, by key. */
   folded?: string[];
   onFold?: (key: string) => void;
-  onNew: () => void;
+  /** Which machine the window shows, once there is more than This Mac. */
+  switcher?: Omit<Parameters<typeof MachineSwitcher>[0], "compact">;
+  /** Widens the narrow sidebar. */
+  onExpand?: () => void;
+  // Destinations a machine may not offer are left out when absent.
+  onNew?: () => void;
   onHistory: () => void;
-  onBoard: () => void;
-  onIssues: () => void;
+  onBoard?: () => void;
+  onIssues?: () => void;
   /** Each agent's plan limits, once read. */
   usage?: AgentUsage[];
-  onUsage: () => void;
+  onUsage?: () => void;
   onSelectChat: (id: string) => void;
   onCloseChat: (id: string) => void;
   /** Opens a conversation beside the current one, on wide windows. */
@@ -155,14 +163,18 @@ export default function Sidebar({
   // on the Board and Saved work on History, so the rest of the
   // sidebar is left to your open conversations.
   const nav: Parameters<typeof NavItem>[0][] = [
-    {
-      icon: "grid",
-      label: "Board",
-      current: view === "board",
-      count: needsYou || undefined,
-      attention: needsYou > 0,
-      onClick: onBoard,
-    },
+    ...(onBoard
+      ? [
+          {
+            icon: "grid" as const,
+            label: "Board",
+            current: view === "board",
+            count: needsYou || undefined,
+            attention: needsYou > 0,
+            onClick: onBoard,
+          },
+        ]
+      : []),
     {
       icon: "message",
       label: "History",
@@ -170,27 +182,36 @@ export default function Sidebar({
       count: rail ? undefined : (snapshot?.sessions.length ?? "—"),
       onClick: onHistory,
     },
-    {
-      icon: "issue",
-      label: "Issues & PRs",
-      current: view === "github",
-      onClick: onIssues,
-    },
+    ...(onIssues
+      ? [
+          {
+            icon: "issue" as const,
+            label: "Issues & PRs",
+            current: view === "github",
+            onClick: onIssues,
+          },
+        ]
+      : []),
   ];
   const tools = snapshot?.tools || [];
   if (rail)
     return (
       <aside className="sidebar rail" id="app-sidebar" aria-label="Workspace">
-        <button
-          ref={newButton}
-          className="button primary new-task compact"
-          aria-label="New task"
-          title="New task (⌘N)"
-          onClick={onNew}
-          disabled={!canStart}
-        >
-          <Icon name="plus" size={18} />
-        </button>
+        {switcher && (
+          <MachineSwitcher {...switcher} onExpand={onExpand} compact />
+        )}
+        {onNew && (
+          <button
+            ref={newButton}
+            className="button primary new-task compact"
+            aria-label="New task"
+            title="New task (⌘N)"
+            onClick={onNew}
+            disabled={!canStart}
+          >
+            <Icon name="plus" size={18} />
+          </button>
+        )}
         <div className="sidebar-nav">
           {nav.map((item) => (
             <NavItem key={item.label} {...item} compact />
@@ -211,6 +232,18 @@ export default function Sidebar({
               const state = tool.available
                 ? parts.map((part) => part.text).join(", ") || "Installed"
                 : "Not installed";
+              if (!onUsage)
+                return (
+                  <span
+                    key={tool.name}
+                    className={`rail-agent ${level} ${tool.available ? "" : "missing"}`}
+                    role="img"
+                    aria-label={`${toolLabel(tool.name)}: ${state}`}
+                    title={`${toolLabel(tool.name)} · ${state}`}
+                  >
+                    <AgentMark tool={tool.name} small />
+                  </span>
+                );
               return (
                 <button
                   key={tool.name}
@@ -240,16 +273,19 @@ export default function Sidebar({
   const agentsFolded = folded.includes(AGENTS_SECTION);
   return (
     <aside className="sidebar" id="app-sidebar" aria-label="Workspace">
-      <button
-        ref={newButton}
-        className="button primary new-task"
-        onClick={onNew}
-        disabled={!canStart}
-      >
-        <Icon name="plus" size={16} />
-        <span>New task</span>
-        <kbd>⌘N</kbd>
-      </button>
+      {switcher && <MachineSwitcher {...switcher} />}
+      {onNew && (
+        <button
+          ref={newButton}
+          className="button primary new-task"
+          onClick={onNew}
+          disabled={!canStart}
+        >
+          <Icon name="plus" size={16} />
+          <span>New task</span>
+          <kbd>⌘N</kbd>
+        </button>
+      )}
       <div className="sidebar-nav">
         {nav.map((item) => (
           <NavItem key={item.label} {...item} />
@@ -304,7 +340,7 @@ export default function Sidebar({
                   <small className="missing">
                     <Icon name="alert" size={12} /> Not installed
                   </small>
-                ) : alert ? (
+                ) : alert && onUsage ? (
                   // Near or at a plan limit: that matters more than idle.
                   <button
                     className={`agent-limit ${alert.level}`}
