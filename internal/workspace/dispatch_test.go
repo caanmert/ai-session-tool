@@ -82,6 +82,12 @@ func TestDispatcherErrors(t *testing.T) {
 	if _, err := dispatchCall(t, d, "Missing", "[]"); !errors.Is(err, ErrUnknownMethod) {
 		t.Errorf("unknown method error: %v", err)
 	}
+	if _, err := dispatchCall(t, d, "Echo", "[1]"); !errors.Is(err, ErrBadArguments) {
+		t.Errorf("argument error: %v", err)
+	}
+	if _, err := dispatchCall(t, d, "Fail", `["x"]`); errors.Is(err, ErrBadArguments) {
+		t.Errorf("a method's own error matched ErrBadArguments: %v", err)
+	}
 	if len(target.calls) != 0 {
 		t.Errorf("a refused call ran: %v", target.calls)
 	}

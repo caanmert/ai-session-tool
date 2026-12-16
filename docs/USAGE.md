@@ -442,6 +442,30 @@ Run manifests and task worktrees are under `<ais data directory>/runs/<run-id>/`
 
 Changing `AIS_DATA_DIR` changes which saved runs ais sees. Runner launches forward the caller's `PATH`, `CODEX_HOME`, `CODEX_SQLITE_HOME` and `CLAUDE_CONFIG_DIR`, including unset values, to avoid stale tmux-server settings.
 
+### The daemon, for the desktop app on another machine
+
+The desktop app can work with sessions on another machine, such as a home
+server, over SSH. On that machine it runs `ais serve --stdio`, which connects to
+the user's background service, `ais daemon`, and starts it when it is not
+running. The daemon owns the agents it starts, so a turn keeps running while the
+app is disconnected or the Mac sleeps.
+
+| Command | What it does |
+| --- | --- |
+| `ais serve --stdio` | Relays standard input and output to the daemon, starting it if needed; the app runs this over SSH |
+| `ais daemon` | Runs the daemon in the foreground; `--idle-timeout` (default `10m`, `0` never) stops it when nothing is left to do |
+| `ais daemon status` | Says whether it runs, its version and process, and how many clients, working agents and enabled scheduled tasks it has |
+| `ais daemon stop` | Stops it when no agent is working; `--force` stops working agents too |
+
+The daemon listens only on `daemon/daemon.sock` in the ais data directory, which
+only you can open (mode 700, socket 600), and accepts connections only from your
+own user. It never opens a network port; SSH provides access and encryption. Its
+log is `daemon/daemon.log` in the same folder. On Linux with systemd, it runs as a
+transient user service (`ais-daemon-*.service`), so logging out does not end it;
+set `AIS_DAEMON_LAUNCH=process` to start it as a plain background process instead.
+A newer ais replaces an idle daemon of an older protocol and leaves a busy one
+running until its agents finish.
+
 ## 11. Troubleshooting
 
 | Problem | What to check |
@@ -459,6 +483,7 @@ Changing `AIS_DATA_DIR` changes which saved runs ais sees. Runner launches forwa
 | No attention alert appears | Confirm the run started with notifications enabled; Claude hooks may be disabled or delayed |
 | The diff preview is truncated | Use `ais run diff <run-id> --task task-1` for complete output |
 | Terminal colors look wrong | Try `AIS_THEME=light ais`, `AIS_THEME=dark ais`, or `ais --color=never` |
+| The desktop app cannot reach the daemon | Run `ais daemon status` on that machine and read `daemon/daemon.log` in the ais data directory |
 
 For the exact options supported by your binary:
 

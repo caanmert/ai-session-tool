@@ -12,6 +12,23 @@ import (
 // ErrUnknownMethod is returned for a method the Dispatcher does not offer.
 var ErrUnknownMethod = errors.New("unknown method")
 
+// ErrBadArguments matches an error about a call's arguments, before the
+// method ran.
+var ErrBadArguments = errors.New("bad arguments")
+
+type argumentError struct {
+	text  string
+	cause error
+}
+
+func (e *argumentError) Error() string        { return e.text }
+func (e *argumentError) Unwrap() error        { return e.cause }
+func (e *argumentError) Is(target error) bool { return target == ErrBadArguments }
+
+func badArguments(cause error, format string, args ...any) error {
+	return &argumentError{text: fmt.Sprintf(format, args...), cause: cause}
+}
+
 // notOffered are exported methods that only the owner of a Workspace may call.
 var notOffered = map[string]bool{"Close": true}
 
@@ -93,7 +110,7 @@ func (d *Dispatcher) Call(ctx context.Context, method string, params json.RawMes
 	var raw []json.RawMessage
 	if len(params) > 0 && string(params) != "null" {
 		if err := json.Unmarshal(params, &raw); err != nil {
-			return nil, fmt.Errorf("%s: arguments must be a JSON array: %w", method, err)
+			return nil, badArguments(err, "%s: arguments must be a JSON array: %v", method, err)
 		}
 	}
 	kind := m.Type
@@ -104,12 +121,12 @@ func (d *Dispatcher) Call(ctx context.Context, method string, params json.RawMes
 		first = 2
 	}
 	if want := kind.NumIn() - first; len(raw) != want {
-		return nil, fmt.Errorf("%s takes %d arguments, received %d", method, want, len(raw))
+		return nil, badArguments(nil, "%s takes %d arguments, received %d", method, want, len(raw))
 	}
 	for i, arg := range raw {
 		value := reflect.New(kind.In(first + i))
 		if err := json.Unmarshal(arg, value.Interface()); err != nil {
-			return nil, fmt.Errorf("%s: argument %d: %w", method, i+1, err)
+			return nil, badArguments(err, "%s: argument %d: %v", method, i+1, err)
 		}
 		in = append(in, value.Elem())
 	}

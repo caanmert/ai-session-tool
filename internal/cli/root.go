@@ -264,6 +264,8 @@ preview, then resume or fork with one key. Piped, it prints the recent list.`,
 		newRestoreCmd(app),
 		newStatsCmd(app),
 		newRunCmd(app),
+		newDaemonCmd(app),
+		newServeCmd(app),
 	)
 	return root
 }
