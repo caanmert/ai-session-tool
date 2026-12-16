@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -341,6 +342,12 @@ func TestAgentProcess(t *testing.T) {
 				require(str(response["behavior"]) == "allow" && len(updated) == 0, "one-time approval must not add rules")
 			}
 		}
+		if mode == "blocks" {
+			claudeBlocks(emit, result)
+			for {
+				time.Sleep(time.Second)
+			}
+		}
 		emit(map[string]any{"type": "stream_event", "event": map[string]any{"type": "message_start", "message": map[string]any{"id": messageID}}})
 		emit(map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "text_delta", "text": "Hello "}}})
 		assistant := map[string]any{"id": messageID, "model": model, "content": []any{map[string]any{"type": "text", "text": result}}}
@@ -362,6 +369,40 @@ func TestAgentProcess(t *testing.T) {
 		time.Sleep(time.Second)
 	}
 }
+
+// claudeBlocks sends a turn as Claude Code 2.1 does: each message streams a
+// thinking block first, and every finished block comes as its own assistant
+// event, so a block's place in message.content is not its stream index.
+func claudeBlocks(emit func(any), result string) {
+	stream := func(event map[string]any) { emit(map[string]any{"type": "stream_event", "event": event}) }
+	block := func(id string, content map[string]any) {
+		emit(map[string]any{"type": "assistant", "message": map[string]any{"id": id, "model": "model-a", "content": []any{content}}})
+	}
+	thinking := map[string]any{"type": "thinking", "thinking": "Let me look."}
+	// One message, two commands.
+	stream(map[string]any{"type": "message_start", "message": map[string]any{"id": "m1"}})
+	stream(map[string]any{"type": "content_block_start", "index": 0, "content_block": thinking})
+	for i, command := range []string{"ls", "cat README.md"} {
+		id := "tool-" + strconv.Itoa(i+1)
+		stream(map[string]any{"type": "content_block_start", "index": i + 1, "content_block": map[string]any{"type": "tool_use", "id": id, "name": "Bash", "input": map[string]any{}}})
+		stream(map[string]any{"type": "content_block_delta", "index": i + 1, "delta": map[string]any{"type": "input_json_delta", "partial_json": `{"command": "` + command + `"}`}})
+	}
+	block("m1", thinking)
+	block("m1", map[string]any{"type": "tool_use", "id": "tool-1", "name": "Bash", "input": map[string]any{"command": "ls"}})
+	block("m1", map[string]any{"type": "tool_use", "id": "tool-2", "name": "Bash", "input": map[string]any{"command": "cat README.md"}})
+	for i, output := range []string{"README.md", "# Example"} {
+		emit(map[string]any{"type": "user", "message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "tool-" + strconv.Itoa(i+1), "content": output}}}})
+	}
+	// The reply.
+	stream(map[string]any{"type": "message_start", "message": map[string]any{"id": "m2"}})
+	stream(map[string]any{"type": "content_block_start", "index": 0, "content_block": thinking})
+	stream(map[string]any{"type": "content_block_start", "index": 1, "content_block": map[string]any{"type": "text", "text": ""}})
+	stream(map[string]any{"type": "content_block_delta", "index": 1, "delta": map[string]any{"type": "text_delta", "text": "Hello "}})
+	block("m2", thinking)
+	block("m2", map[string]any{"type": "text", "text": result})
+	emit(map[string]any{"type": "result", "is_error": false, "result": result})
+}
+
 func fakeChats(t *testing.T, mode string) *chatManager {
 	t.Helper()
 	m := newChats(t.TempDir())
@@ -400,6 +441,39 @@ func createChat(t *testing.T, m *chatManager, project, provider, session string)
 	}
 	return state
 }
+
+// Claude Code sends each finished block on its own: every step and the
+// reply show once, each command with its own result, none left running.
+func TestClaudeBlocksShowOnce(t *testing.T) {
+	m := fakeChats(t, "blocks")
+	state := createChat(t, m, t.TempDir(), "claude", "")
+	if err := m.send(state.ID, "Help me"); err != nil {
+		t.Fatal(err)
+	}
+	done := waitChat(t, m, state.ID, func(s ChatState) bool { return s.Status == "idle" })
+	var tools, texts []ChatMessage
+	for _, message := range done.Messages {
+		switch {
+		case message.Kind == "tool":
+			tools = append(tools, message)
+		case message.Role == "assistant" && message.Kind == "text":
+			texts = append(texts, message)
+		}
+	}
+	if len(tools) != 2 || len(texts) != 1 {
+		t.Fatalf("want 2 steps and 1 reply, got %d and %d: %+v", len(tools), len(texts), done.Messages)
+	}
+	for i, want := range []struct{ command, output string }{{"ls", "README.md"}, {"cat README.md", "# Example"}} {
+		tool := tools[i]
+		if tool.Status != "completed" || !strings.Contains(tool.Text, want.command) || !strings.Contains(tool.Text, want.output) || strings.Count(tool.Text, want.output) != 1 {
+			t.Errorf("step %d: %+v", i+1, tool)
+		}
+	}
+	if texts[0].Text != "Hello from claude" {
+		t.Errorf("reply: %+v", texts[0])
+	}
+}
+
 func TestStructuredConversations(t *testing.T) {
 	for _, provider := range []string{"codex", "claude"} {
 		for _, mode := range []string{"normal", "resume", "approve", "deny"} {

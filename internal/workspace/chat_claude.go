@@ -96,6 +96,10 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 	sessionState := ""
 	started := false
 	tools := map[string]string{}
+	// Claude Code sends each finished block of a message as its own assistant
+	// event, so a block's index in the stream is the number of blocks of its
+	// message sent before it, not its place in that event's content.
+	blocks := map[string]int{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -198,9 +202,12 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 					id = uuid.NewString()
 				}
 				// Nested-agent output has its own message IDs; it cannot replace main text.
-				for i, raw := range array(message["content"]) {
+				content := array(message["content"])
+				first := blocks[id]
+				blocks[id] += len(content)
+				for i, raw := range content {
 					block := object(raw)
-					key := id + "/" + strconv.Itoa(i)
+					key := id + "/" + strconv.Itoa(first+i)
 					switch str(block["type"]) {
 					case "text":
 						visibleText = true
@@ -210,6 +217,9 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 							final = body
 						}
 					case "tool_use":
+						if streamed, ok := tools[str(block["id"])]; ok {
+							key = streamed
+						}
 						tools[str(block["id"])] = key
 						c.message(ChatMessage{ID: key, Role: "assistant", Kind: "tool", Name: str(block["name"]), Text: pretty(block["input"]), Status: "running"}, false)
 					}
