@@ -9,6 +9,7 @@ import {
   type ToolName,
 } from "../api";
 import { Dialog } from "./GitDialogs";
+import { can } from "../machine";
 
 const size = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
@@ -152,16 +153,18 @@ export default function InstructionsDialog({
                     They are {selected.exists ? "" : "not created yet and are "}
                     edited outside ais.
                   </p>
-                  <button
-                    className="button secondary"
-                    onClick={() =>
-                      void api
-                        .RevealInstruction(project, selected.name)
-                        .catch((e) => setError(errorText(e)))
-                    }
-                  >
-                    Show in Finder
-                  </button>
+                  {can("RevealInstruction") && (
+                    <button
+                      className="button secondary"
+                      onClick={() =>
+                        void api
+                          .RevealInstruction(project, selected.name)
+                          .catch((e) => setError(errorText(e)))
+                      }
+                    >
+                      Show in Finder
+                    </button>
+                  )}
                 </div>
               )}
               {open && selected?.scope === "project" && (

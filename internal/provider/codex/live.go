@@ -8,12 +8,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/caanmert/ai-session-tool/internal/model"
+	"github.com/caanmert/ai-session-tool/internal/procfs"
 )
 
 // Live identifies sessions by the rollout files held open by local Codex
@@ -82,6 +84,15 @@ func (p *Provider) Live(ctx context.Context) ([]model.LiveState, error) {
 }
 
 func codexOpenFiles(ctx context.Context) ([]byte, error) {
+	if runtime.GOOS == "linux" {
+		// Many Linux machines have no lsof; /proc has the same answer.
+		return procOpenFiles()
+	}
+	return lsofOpenFiles(ctx)
+}
+
+// lsofOpenFiles asks lsof for the files Codex processes have open.
+func lsofOpenFiles(ctx context.Context) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "lsof", "-n", "-P", "-F0pn", "-a", "-u", strconv.Itoa(os.Getuid()), "-c", "codex")
@@ -103,4 +114,25 @@ func codexOpenFiles(ctx context.Context) ([]byte, error) {
 		return nil, fmt.Errorf("lsof returned an incomplete view: %s", strings.TrimSpace(stderr.String()))
 	}
 	return data, nil
+}
+
+// procOpenFiles reads Codex's open files from /proc, in the form lsof
+// -F0pn gives them.
+func procOpenFiles() ([]byte, error) {
+	open, err := procfs.OpenFiles(os.Getuid(), func(command string) bool {
+		return strings.HasPrefix(command, "codex")
+	})
+	if err != nil {
+		return nil, fmt.Errorf("/proc: %w", err)
+	}
+	var out bytes.Buffer
+	pid := 0
+	for _, o := range open {
+		if o.PID != pid {
+			pid = o.PID
+			fmt.Fprintf(&out, "p%d\x00", pid)
+		}
+		fmt.Fprintf(&out, "n%s\x00", o.Path)
+	}
+	return out.Bytes(), nil
 }

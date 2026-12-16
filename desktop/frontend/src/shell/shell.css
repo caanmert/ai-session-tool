@@ -1159,3 +1159,64 @@ button.search:hover {
   gap: 8px;
   margin-top: 6px;
 }
+
+/* Choosing a project folder on another machine. */
+.folder-browser {
+  width: min(560px, calc(100vw - 48px));
+}
+.folder-path {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+.folder-path input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.folder-list {
+  height: min(320px, calc(100vh - 280px));
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  margin-bottom: 14px;
+}
+.folder-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+}
+.folder-list > .setting-note {
+  padding: 10px 12px;
+}
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+.folder-row:hover,
+.folder-row:focus-visible {
+  background: var(--surface-hover);
+}
+.folder-row span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-row svg {
+  color: var(--muted);
+  flex: none;
+}

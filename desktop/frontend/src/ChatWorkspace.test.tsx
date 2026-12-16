@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ChatWorkspace from "./ChatWorkspace";
 import type { Backend, ChatState, ReviewDraft } from "./api";
 import { fakeDesktop } from "./fakeDesktop";
+import { LOCAL, showMachine } from "./machine";
 
 const initial: ChatState = {
   id: "chat",
@@ -222,6 +223,53 @@ describe("graphical conversations", () => {
       within(panel).getByRole("menuitem", { name: "Show in Finder" }),
     );
     expect(backend.RevealProject).toHaveBeenCalledWith("chat");
+  });
+  it("on another machine, leaves out what it does not offer yet", async () => {
+    showMachine("m-home", "Home", [
+      "ReadChat",
+      "SendChat",
+      "ChatModels",
+      "ChatModes",
+      "AgentTools",
+      "AgentSkills",
+      "SavedPrompts",
+      "ProjectFiles",
+      "HandOffChat",
+      "CompactChat",
+    ]);
+    try {
+      show();
+      const panel = await screen.findByRole("complementary", {
+        name: "Conversation details",
+      });
+      // No Git: no changes, commits or project commands, and no Finder.
+      expect(
+        within(panel).getByRole("heading", { name: "Details" }),
+      ).toBeVisible();
+      expect(within(panel).queryByText("Reading changes…")).toBeNull();
+      await userEvent.click(
+        within(panel).getByRole("button", { name: "More actions" }),
+      );
+      expect(
+        within(panel).queryByRole("menuitem", { name: "Show in Finder" }),
+      ).toBeNull();
+      expect(
+        within(panel).queryByRole("menuitem", { name: /File an issue/ }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: /Second opinion/ }),
+      ).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Add images or files" }),
+      );
+      const menu = screen.getByRole("menu", { name: "Add to the message" });
+      expect(
+        within(menu).queryByRole("menuitem", { name: /Mention files/ }),
+      ).toBeNull();
+      expect(backend.ChatChanges).not.toHaveBeenCalled();
+    } finally {
+      showMachine(LOCAL, "This Mac", null);
+    }
   });
   it("reuses one of your messages without losing what you have written", async () => {
     state.version = 2;

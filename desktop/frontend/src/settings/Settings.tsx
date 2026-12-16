@@ -14,7 +14,7 @@ import WorkCopiesSection from "./WorkCopiesSection";
 import SchedulesSection from "./SchedulesSection";
 import SpendingSection from "./SpendingSection";
 import MachinesSection from "./MachinesSection";
-import { currentMachine, onThisMac } from "../machine";
+import { can, currentMachine, onThisMac } from "../machine";
 import { type Project, toolLabel, type AgentHealth, type Tool } from "../api";
 
 const install: Record<string, string> = {
@@ -76,8 +76,7 @@ export default function Settings({
       sectionElement(focusSection.id)?.scrollIntoView?.({ block: "start" }),
     );
   }, [focusSection]);
-  const on = (id: string) =>
-    pageOf(id) === page && (local || !THIS_MAC_ONLY.includes(id));
+  const on = (id: string) => pageOf(id) === page && sectionShown(id);
   const [notify, setNotify] = useState(notificationsEnabled);
   const [needsOnly, setNeedsOnly] = useState(notifyOnlyWhenNeeded);
   const [notifyError, setNotifyError] = useState("");
@@ -186,7 +185,7 @@ export default function Settings({
             const state = health.find((item) => item.tool === tool.name);
             return (
               <div
-                className={`setting-group agent-card ${tool.available && !state?.problem ? "" : "missing"}`}
+                className={`setting-group agent-card ${tool.available && !state?.problem && !state?.signIn ? "" : "missing"}`}
                 key={tool.name}
               >
                 <AgentMark tool={tool.name} />
@@ -208,10 +207,17 @@ export default function Settings({
                       {state.tested} of this agent, should fix it.
                     </small>
                   )}
+                  {tool.available && state?.signIn && (
+                    <small className="problem">{state.signIn}</small>
+                  )}
                 </div>
                 {tool.available && state?.problem ? (
                   <span className="chip status error">
                     <Icon name="alert" size={12} /> Not compatible
+                  </span>
+                ) : tool.available && state?.signIn ? (
+                  <span className="chip status error">
+                    <Icon name="alert" size={12} /> Not signed in
                   </span>
                 ) : tool.available ? (
                   <span className="chip status found">
@@ -226,8 +232,8 @@ export default function Settings({
             );
           })}
           <p className="setting-note">
-            Checking asks each agent for its version and options only. It does
-            not contact a model.
+            Checking asks each agent for its version, its options and whether it
+            is signed in. It does not contact a model.
           </p>
         </section>
 
@@ -295,22 +301,24 @@ export const SETTINGS_SECTIONS: [string, string][] = [
 ];
 
 /**
- * Sections about this Mac's own workspace, left out while the window shows
- * another machine, which can only be browsed so far.
+ * Sections about a machine's own workspace, each with the method it needs:
+ * shown for another machine only when that machine offers it.
  */
-export const THIS_MAC_ONLY = [
-  "spending",
-  "skills",
-  "prompts",
-  "schedules",
-  "copies",
-];
+const SECTION_NEEDS: Record<string, string> = {
+  spending: "SpendingLimits",
+  skills: "AgentSkills",
+  prompts: "SavedPrompts",
+  schedules: "Schedules",
+  copies: "WorkCopies",
+};
+
+/** Whether a Settings section applies to the machine the window shows. */
+export const sectionShown = (id: string) =>
+  !SECTION_NEEDS[id] || can(SECTION_NEEDS[id]);
 
 /** The Settings sections for the machine the window shows. */
 export const settingsSections = () =>
-  SETTINGS_SECTIONS.filter(
-    ([id]) => onThisMac() || !THIS_MAC_ONLY.includes(id),
-  );
+  SETTINGS_SECTIONS.filter(([id]) => sectionShown(id));
 
 /** The pages of Settings, one shown at a time, and the sections on each. */
 export const SETTINGS_PAGES: {
@@ -357,10 +365,7 @@ function SettingsNav({
   tools: Tool[];
 }) {
   const missing = tools.filter((tool) => !tool.available).length;
-  const local = onThisMac();
-  const pages = SETTINGS_PAGES.filter(
-    (p) => local || p.sections.some((id) => !THIS_MAC_ONLY.includes(id)),
-  );
+  const pages = SETTINGS_PAGES.filter((p) => p.sections.some(sectionShown));
   return (
     <nav className="settings-nav" aria-label="Settings sections">
       {pages.map(({ id, label }) => (

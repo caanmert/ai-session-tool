@@ -31,6 +31,7 @@ import {
   useLineComments,
 } from "./lineComments";
 import { contextFill } from "./ContextMeter";
+import { can } from "../machine";
 
 const usageBreakdown = (session: Session) =>
   [
@@ -213,6 +214,9 @@ export default function DetailsPanel({
     if (drawer) close.current?.focus();
   }, [drawer]);
   const files = summary?.files || [];
+  // Another machine offers no Git yet: its changes, commits, project
+  // commands and copies are left out, and its folders aren't in Finder.
+  const git = can("ChatChanges");
   return (
     <>
       {drawer && (
@@ -231,7 +235,7 @@ export default function DetailsPanel({
         }}
       >
         <header>
-          <h3>Changes</h3>
+          <h3>{git ? "Changes" : "Details"}</h3>
           {summary?.available && files.length > 0 && (
             <span className="details-totals">
               {files.length} {files.length === 1 ? "file" : "files"}{" "}
@@ -263,7 +267,7 @@ export default function DetailsPanel({
             {error}
           </p>
         )}
-        {!summary && !error && (
+        {git && !summary && !error && (
           <p className="details-empty">Reading changes…</p>
         )}
         {summary && !summary.available && (
@@ -368,7 +372,7 @@ export default function DetailsPanel({
             {done}
           </p>
         )}
-        {chat.copy && (
+        {chat.copy && can("CopyChanges") && (
           <CopyPanel
             chat={chat}
             busy={busy}
@@ -520,7 +524,7 @@ export default function DetailsPanel({
             </div>
           </dl>
         )}
-        {!chat.review && (
+        {!chat.review && can("ProjectCommands") && (
           <RunPanel chatId={chat.id} onDraft={onDraft} initiallyOpen={false} />
         )}
         {!chat.review && (
@@ -620,21 +624,23 @@ export default function DetailsPanel({
           >
             {(close) => (
               <>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="popover-item"
-                  onClick={() => {
-                    close();
-                    setRevealError("");
-                    api
-                      .RevealProject(chat.id)
-                      .catch((e) => setRevealError(errorText(e)));
-                  }}
-                >
-                  <Icon name="folder" size={15} />
-                  <strong>Show in Finder</strong>
-                </button>
+                {can("RevealProject") && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="popover-item"
+                    onClick={() => {
+                      close();
+                      setRevealError("");
+                      api
+                        .RevealProject(chat.id)
+                        .catch((e) => setRevealError(errorText(e)));
+                    }}
+                  >
+                    <Icon name="folder" size={15} />
+                    <strong>Show in Finder</strong>
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -687,19 +693,21 @@ export default function DetailsPanel({
                   <Icon name="copy" size={15} />
                   <strong>Copy as Markdown</strong>
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="popover-item"
-                  title="Write a GitHub issue, starting from this conversation"
-                  onClick={() => {
-                    close();
-                    setDialog("issue");
-                  }}
-                >
-                  <Icon name="issue" size={15} />
-                  <strong>File an issue…</strong>
-                </button>
+                {can("CreateGitHubIssue") && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="popover-item"
+                    title="Write a GitHub issue, starting from this conversation"
+                    onClick={() => {
+                      close();
+                      setDialog("issue");
+                    }}
+                  >
+                    <Icon name="issue" size={15} />
+                    <strong>File an issue…</strong>
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"

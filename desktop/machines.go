@@ -15,10 +15,28 @@ import (
 	"github.com/caanmert/ai-session-tool/internal/rpc"
 )
 
-// browseMethods are what another machine offers so far: its sessions can be
-// listed, searched and previewed, and nothing on it is changed. The window
-// hides everything else for such a machine.
-var browseMethods = []string{"AgentHealth", "Refresh", "Search", "SearchMessages", "Transcript"}
+// remoteMethods are what another machine offers so far: its history, and
+// conversations with its agents, with what they need there: project folders,
+// models and modes, skills, saved prompts, project instructions, usage,
+// spending limits and scheduled tasks. Git, review, work copies, runs, GitHub,
+// project commands and terminals come later. The window hides everything else
+// for such a machine.
+var remoteMethods = []string{
+	// History.
+	"AgentHealth", "AnnotateSession", "Refresh", "Search", "SearchMessages", "Transcript",
+	// Projects.
+	"AddProjectFolder", "ListFolders", "ProjectFiles",
+	// Conversations.
+	"AgentSkills", "AgentTools", "AnswerChat", "AnswerChatOption", "ChatEarlier", "ChatModels",
+	"ChatModes", "CloseChat", "CodexHolder", "CompactChat", "ContinueChat", "HandOffChat",
+	"ListChats", "ListSavedChats", "NewChat", "ReadChat", "ReopenChat", "ResumeChat",
+	"SendChat", "SendChatWithImages", "SetChatMode", "SetChatSettings", "SetChatWebSearch", "StopChat",
+	// Saved prompts and project instructions.
+	"ProjectInstructions", "ReadInstruction", "SavedPrompts", "SetSavedPrompts", "WriteInstruction",
+	// Usage, spending limits and scheduled tasks, which run there.
+	"DeleteSchedule", "RunSchedule", "SaveSchedule", "Schedules", "SetScheduleEnabled",
+	"SetSpendingLimits", "SpendingLimits", "UsageHistory", "UsageLimits",
+}
 
 // MachineInfo describes a connected machine.
 type MachineInfo struct {
@@ -38,6 +56,8 @@ type machines struct {
 	dialer *remote.Dialer
 	// lost tells the window that a connection ended.
 	lost func(id string, err error)
+	// event passes on a workspace event from a machine's daemon.
+	event func(id string, event daemon.Event)
 
 	mu      sync.Mutex
 	conns   map[string]*remote.Conn
@@ -104,7 +124,11 @@ func (m *machines) dial(ctx context.Context, id string) (*remote.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return m.dialer.Dial(ctx, machine, nil)
+	var onEvent func(daemon.Event)
+	if m.event != nil {
+		onEvent = func(e daemon.Event) { m.event(id, e) }
+	}
+	return m.dialer.Dial(ctx, machine, onEvent)
 }
 
 // watch forgets a connection once it ends, so the next call connects again.
@@ -147,7 +171,7 @@ func (m *machines) closeAll() {
 
 func info(conn *remote.Conn) MachineInfo {
 	allowed := []string{}
-	for _, method := range browseMethods {
+	for _, method := range remoteMethods {
 		if slices.Contains(conn.Info.Methods, method) {
 			allowed = append(allowed, method)
 		}
@@ -179,12 +203,12 @@ func (a *App) callRemote(id, method string, params json.RawMessage) (json.RawMes
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Contains(browseMethods, method) {
+	if !slices.Contains(remoteMethods, method) {
 		label := id
 		if machine, err := machines.store.Get(id); err == nil {
 			label = machine.Label()
 		}
-		return nil, fmt.Errorf("%s is not available on %s yet: other machines can be browsed, not changed", method, label)
+		return nil, fmt.Errorf("%s is not available on %s yet", method, label)
 	}
 	conn, err := machines.connect(a.ctx, id)
 	if err != nil {

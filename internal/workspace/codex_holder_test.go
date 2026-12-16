@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -138,4 +139,26 @@ func TestCodexHolderWithLsof(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatal("lsof did not find the writer")
+}
+
+// On Linux the holder check reads /proc: this process holding a rollout for
+// writing is found, with its access mode, and named from /proc too.
+func TestProcHolder(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("/proc is Linux's")
+	}
+	path := filepath.Join(t.TempDir(), "rollout.jsonl")
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	out, err := procOpeners(path)
+	if err != nil || !strings.Contains(string(out), fmt.Sprintf("p%d\n", os.Getpid())) || !strings.Contains(string(out), "\naw\n") {
+		t.Fatalf("openers: %q %v", out, err)
+	}
+	parent, _, command, err := describeProcess(context.Background(), os.Getpid())
+	if err != nil || parent != os.Getppid() || command == "" {
+		t.Fatalf("describe: %d %q %v", parent, command, err)
+	}
 }

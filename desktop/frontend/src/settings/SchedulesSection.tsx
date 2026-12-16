@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import Icon from "../Icon";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import FolderBrowser from "../shell/FolderBrowser";
+import { can } from "../machine";
 import { basename, when } from "../ui/format";
 import {
   api,
@@ -82,6 +84,7 @@ export default function SchedulesSection({
   const [busy, setBusy] = useState("");
   const [enabling, setEnabling] = useState<Schedule>();
   const [removing, setRemoving] = useState<Schedule>();
+  const [browsing, setBrowsing] = useState(false);
   const installed = tools.filter((t) => t.available).map((t) => t.name);
   const choices = projects.filter((p) => p.available);
   function load() {
@@ -122,6 +125,11 @@ export default function SchedulesSection({
   }
   async function choose() {
     if (!draft) return;
+    // Another machine's folders are listed in the window.
+    if (!can("PickProject")) {
+      setBrowsing(true);
+      return;
+    }
     try {
       const path = await api.PickProject();
       if (path) setDraft({ ...draft, project: path });
@@ -431,6 +439,15 @@ export default function SchedulesSection({
         >
           <p>Conversations it already opened stay.</p>
         </ConfirmDialog>
+      )}
+      {browsing && (
+        <FolderBrowser
+          onCancel={() => setBrowsing(false)}
+          onChosen={(path) => {
+            setBrowsing(false);
+            setDraft((d) => d && { ...d, project: path });
+          }}
+        />
       )}
     </section>
   );

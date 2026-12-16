@@ -1,4 +1,4 @@
-import { currentMachine } from "./machine";
+import { LOCAL, currentMachine } from "./machine";
 export type ToolName = "codex" | "claude";
 export type Session = {
   key: string;
@@ -42,6 +42,17 @@ export type AgentHealth = {
   /** A version known to work, offered when the installed one is not compatible. */
   tested: string;
   problem?: string;
+  /** How to sign in, when the agent says it is not signed in there. */
+  signIn?: string;
+};
+export type FolderListing = {
+  path: string;
+  /** Empty at the top of the file system. */
+  parent: string;
+  home: string;
+  folders: { name: string; path: string; project: boolean }[];
+  /** Only the first 500 folders are listed. */
+  truncated: boolean;
 };
 export type AnnotationChange = {
   /** An empty title restores the agent's own title. */
@@ -955,6 +966,10 @@ export interface Backend {
   Search(query: string): Promise<string[]>;
   Transcript(key: string): Promise<Preview>;
   PickProject(): Promise<string>;
+  /** The folders inside one, or inside the home folder for "". */
+  ListFolders(dir: string): Promise<FolderListing>;
+  /** Records a folder from ListFolders as a project; returns its path. */
+  AddProjectFolder(dir: string): Promise<string>;
   NewSession(project: string, tool: ToolName): Promise<LiveSession>;
   ResumeSession(key: string): Promise<LiveSession>;
   LiveSessions(): Promise<LiveSession[]>;
@@ -1010,13 +1025,29 @@ declare global {
   }
 }
 
-/** Calls back with the conversation a scheduled task just opened. */
+/**
+ * Calls back with the conversation a scheduled task just opened on the
+ * machine the window shows. Another machine's events come as machine:event,
+ * naming the machine.
+ */
 export function onScheduleStarted(callback: (chat: ChatState) => void) {
-  const off = window.runtime?.EventsOn?.("schedule:started", (chat) => {
+  const accept = (chat: unknown) => {
     const state = chat as ChatState | undefined;
     if (state && typeof state.id === "string" && state.id) callback(state);
+  };
+  const offLocal = window.runtime?.EventsOn?.("schedule:started", (chat) => {
+    if (currentMachine().id === LOCAL) accept(chat);
   });
-  return () => off?.();
+  const offRemote = window.runtime?.EventsOn?.("machine:event", (event) => {
+    const e = event as
+      { machine?: unknown; name?: unknown; data?: unknown } | undefined;
+    if (e?.machine === currentMachine().id && e.name === "schedule:started")
+      accept(e.data);
+  });
+  return () => {
+    offLocal?.();
+    offRemote?.();
+  };
 }
 /** Calls back when the connection to another machine ends. */
 export function onMachineLost(
@@ -1030,9 +1061,18 @@ export function onMachineLost(
   return () => off?.();
 }
 /** Calls back with a conversation's ID when its notification is clicked. */
-export function onNotificationOpen(callback: (chatId: string) => void) {
+/**
+ * Calls back with a conversation's machine and ID when its notification is
+ * clicked.
+ */
+export function onNotificationOpen(
+  callback: (machine: string, chatId: string) => void,
+) {
   const off = window.runtime?.EventsOn?.("notification:open", (chatId) => {
-    if (typeof chatId === "string" && chatId) callback(chatId);
+    if (typeof chatId !== "string" || !chatId) return;
+    const at = chatId.indexOf("/");
+    if (at > 0) callback(chatId.slice(0, at), chatId.slice(at + 1));
+    else callback(LOCAL, chatId);
   });
   return () => off?.();
 }
@@ -1080,7 +1120,16 @@ function call<M extends WorkspaceMethod>(
 export const api: Backend = {
   SetAppearance: async (theme) => backend().SetAppearance(theme),
   SetAttention: async (count, alert) => backend().SetAttention(count, alert),
-  Notify: async (title, body, chatId) => backend().Notify(title, body, chatId),
+  // A notification names its conversation's machine, so a click opens it
+  // there; This Mac's conversations keep their plain ID.
+  Notify: async (title, body, chatId) =>
+    backend().Notify(
+      title,
+      body,
+      currentMachine().id === LOCAL
+        ? chatId
+        : `${currentMachine().id}/${chatId}`,
+    ),
   AgentHealth: async () => call("AgentHealth", []),
   RevealProject: async (id) => backend().RevealProject(id),
   ChatModels: async (id, reviewer, refresh) =>
@@ -1105,6 +1154,8 @@ export const api: Backend = {
     call("AnswerChat", [id, request, allow, answers]),
   PickFiles: async (id) => backend().PickFiles(id),
   ProjectFiles: async (id, query) => call("ProjectFiles", [id, query]),
+  ListFolders: async (dir) => call("ListFolders", [dir]),
+  AddProjectFolder: async (dir) => call("AddProjectFolder", [dir]),
   ChatModes: async (id) => call("ChatModes", [id]),
   SetChatMode: async (id, mode) => call("SetChatMode", [id, mode]),
   AnswerChatOption: async (id, request, option) =>
