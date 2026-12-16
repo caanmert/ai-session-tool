@@ -37,3 +37,9 @@ for target in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64; do
     -o "$hosts/$os-$arch/ais" ./cmd/ais)
 done
 echo "$build" > "$hosts/build"
+
+# Adding files after wails build breaks the bundle's seal, so sign it again,
+# ad hoc as wails does, and check the result.
+app="$desktop_dir/build/bin/ais-desktop.app"
+codesign --force --deep --sign - "$app"
+codesign --verify --deep --strict "$app"
