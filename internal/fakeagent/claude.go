@@ -4,6 +4,7 @@
 package fakeagent
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -17,6 +18,9 @@ func Claude(args []string) int {
 	if slices.Contains(args, "--version") {
 		fmt.Println("2.1.999 (Claude Code)")
 		return 0
+	}
+	if !slices.Contains(args, "stream-json") {
+		return interactive("claude")
 	}
 	decoder := json.NewDecoder(os.Stdin)
 	encoder := json.NewEncoder(os.Stdout)
@@ -53,4 +57,18 @@ func Claude(args []string) int {
 		emit(map[string]any{"type": "assistant", "message": map[string]any{"id": message, "model": "model-a", "content": []any{map[string]any{"type": "text", "text": "Hello from claude"}}}})
 		emit(map[string]any{"type": "result", "is_error": false, "result": "Hello from claude"})
 	}
+}
+
+// interactive stands in for an agent run in a terminal: it says it is ready
+// and echoes each line typed, until "exit" or the end of input.
+func interactive(tool string) int {
+	fmt.Printf("fake %s ready\n", tool)
+	lines := bufio.NewScanner(os.Stdin)
+	for lines.Scan() {
+		if lines.Text() == "exit" {
+			return 0
+		}
+		fmt.Printf("echo: %s\n", lines.Text())
+	}
+	return 0
 }

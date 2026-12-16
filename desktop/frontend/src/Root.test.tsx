@@ -106,6 +106,7 @@ beforeEach(() => {
       truncated: false,
     }),
     AddProjectFolder: "/home/me/app",
+    ListRuns: [],
   };
   app = {
     Machines: vi.fn().mockResolvedValue([home]),
@@ -338,6 +339,28 @@ describe("other machines", () => {
         .filter((c) => c.machine === "m-home")
         .every((c) => conversations.includes(c.method)),
     ).toBe(true);
+  });
+
+  it("offers runs and GitHub on a machine with the whole workspace", async () => {
+    app.ConnectMachine.mockResolvedValue({
+      ...info,
+      methods: [...conversations, "ListRuns", "RunStatus", "GitHubOverview"],
+    });
+    window.localStorage.setItem("ais:machine:v1", "m-home");
+    render(<Root />);
+    await screen.findByRole("heading", { name: "On the server" });
+    expect(screen.getByRole("button", { name: "Issues & PRs" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Board" }));
+    expect(
+      await screen.findByRole("button", { name: /New parallel run/ }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        machine: "m-home",
+        method: "ListRuns",
+        args: [],
+      }),
+    );
   });
 
   it("opens a notified conversation on its machine", async () => {

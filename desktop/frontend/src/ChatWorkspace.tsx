@@ -333,8 +333,8 @@ export default function ChatWorkspace({
   const [confirmStop, setConfirmStop] = useState(false);
   const [comparing, setComparing] = useState(false);
   const detailsToggle = useRef<HTMLButtonElement>(null);
-  // Git, reviews, checkpoints and diffs, which another machine does not
-  // offer yet.
+  // Git, reviews, checkpoints and diffs, which a machine with an older ais
+  // may not offer.
   const git = can("ChatChanges");
   const reviews = can("PrepareReview");
   const showDetails = !state.review && (narrow ? detailsOpen : !detailsHidden);

@@ -214,8 +214,9 @@ export default function DetailsPanel({
     if (drawer) close.current?.focus();
   }, [drawer]);
   const files = summary?.files || [];
-  // Another machine offers no Git yet: its changes, commits, project
-  // commands and copies are left out, and its folders aren't in Finder.
+  // A machine with an older ais may offer no Git: its changes, commits,
+  // project commands and copies are then left out. Another machine's
+  // folders are never in this Mac's Finder.
   const git = can("ChatChanges");
   return (
     <>

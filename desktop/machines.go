@@ -6,37 +6,21 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"sync"
 
 	"github.com/caanmert/ai-session-tool/internal/daemon"
+	"github.com/caanmert/ai-session-tool/internal/launch"
 	"github.com/caanmert/ai-session-tool/internal/meta"
 	"github.com/caanmert/ai-session-tool/internal/remote"
 	"github.com/caanmert/ai-session-tool/internal/rpc"
 )
 
-// remoteMethods are what another machine offers so far: its history, and
-// conversations with its agents, with what they need there: project folders,
-// models and modes, skills, saved prompts, project instructions, usage,
-// spending limits and scheduled tasks. Git, review, work copies, runs, GitHub,
-// project commands and terminals come later. The window hides everything else
-// for such a machine.
-var remoteMethods = []string{
-	// History.
-	"AgentHealth", "AnnotateSession", "Refresh", "Search", "SearchMessages", "Transcript",
-	// Projects.
-	"AddProjectFolder", "ListFolders", "ProjectFiles",
-	// Conversations.
-	"AgentSkills", "AgentTools", "AnswerChat", "AnswerChatOption", "ChatEarlier", "ChatModels",
-	"ChatModes", "CloseChat", "CodexHolder", "CompactChat", "ContinueChat", "HandOffChat",
-	"ListChats", "ListSavedChats", "NewChat", "ReadChat", "ReopenChat", "ResumeChat",
-	"SendChat", "SendChatWithImages", "SetChatMode", "SetChatSettings", "SetChatWebSearch", "StopChat",
-	// Saved prompts and project instructions.
-	"ProjectInstructions", "ReadInstruction", "SavedPrompts", "SetSavedPrompts", "WriteInstruction",
-	// Usage, spending limits and scheduled tasks, which run there.
-	"DeleteSchedule", "RunSchedule", "SaveSchedule", "Schedules", "SetScheduleEnabled",
-	"SetSpendingLimits", "SpendingLimits", "UsageHistory", "UsageLimits",
-}
+// macOnly are workspace methods that act on this Mac itself, so another
+// machine never offers them. There are none: the workspace works on the
+// machine it runs on, and what needs this Mac (folder and file dialogs,
+// Finder, notifications, the Dock) belongs to the window, not the workspace.
+// A method that must not reach another machine goes here.
+var macOnly = map[string]string{}
 
 // MachineInfo describes a connected machine.
 type MachineInfo struct {
@@ -171,8 +155,8 @@ func (m *machines) closeAll() {
 
 func info(conn *remote.Conn) MachineInfo {
 	allowed := []string{}
-	for _, method := range remoteMethods {
-		if slices.Contains(conn.Info.Methods, method) {
+	for _, method := range conn.Info.Methods {
+		if _, ok := macOnly[method]; !ok {
 			allowed = append(allowed, method)
 		}
 	}
@@ -203,12 +187,8 @@ func (a *App) callRemote(id, method string, params json.RawMessage) (json.RawMes
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Contains(remoteMethods, method) {
-		label := id
-		if machine, err := machines.store.Get(id); err == nil {
-			label = machine.Label()
-		}
-		return nil, fmt.Errorf("%s is not available on %s yet", method, label)
+	if why, ok := macOnly[method]; ok {
+		return nil, fmt.Errorf("%s works only on This Mac: %s", method, why)
 	}
 	conn, err := machines.connect(a.ctx, id)
 	if err != nil {
@@ -218,7 +198,22 @@ func (a *App) callRemote(id, method string, params json.RawMessage) (json.RawMes
 	if errors.Is(err, rpc.ErrClosed) {
 		return nil, conn.Lost()
 	}
+	if err == nil && method == "RunAttachCommand" {
+		return attachOverSSH(conn.Machine(), result)
+	}
 	return result, err
+}
+
+// attachOverSSH turns a run's attach command, as the machine gives it, into
+// one for Terminal on this Mac: ssh with a terminal, running the command
+// there. The command is quoted once more, as ssh hands it to the machine's
+// shell as one string.
+func attachOverSSH(machine remote.Machine, raw json.RawMessage) (json.RawMessage, error) {
+	var command string
+	if err := json.Unmarshal(raw, &command); err != nil {
+		return nil, err
+	}
+	return json.Marshal("ssh -t " + launch.Quote(machine.Alias) + " " + launch.Quote(command))
 }
 
 // Machines lists the other machines, in the order they were added.
