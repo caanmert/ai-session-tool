@@ -466,12 +466,12 @@ set `AIS_DAEMON_LAUNCH=process` to start it as a plain background process instea
 A newer ais replaces an idle daemon of an older protocol and leaves a busy one
 running until its agents finish.
 
-To use a machine from the desktop app: install ais there (for example in
-`~/.local/bin`), make sure `ssh <host>` works from the Mac without a password
-prompt and that you accepted its host key once, and on Linux run
-`loginctl enable-linger` there once so systemd does not end its processes when
-you log out. Then add it in the app under Settings → Machines; see
-[the desktop guide](DESKTOP.md#other-machines).
+To use a machine from the desktop app: make sure `ssh <host>` reaches it from
+the Mac, and on Linux run `loginctl enable-linger` there once so systemd does
+not end its processes when you log out. Then add it in the app under Settings →
+Machines, where **Install ais** installs the app's own ais there under
+`~/.local/share/ais/server/`; or install ais there yourself, for example in
+`~/.local/bin`. See [the desktop guide](DESKTOP.md#other-machines).
 
 ## 11. Troubleshooting
 

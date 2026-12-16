@@ -9,10 +9,10 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/caanmert/ai-session-tool/internal/daemon"
 	"github.com/caanmert/ai-session-tool/internal/workspace"
 )
 
@@ -27,6 +27,9 @@ type App struct {
 	machines *machines
 	// machinesError says why they could not be read.
 	machinesError error
+	// sent are the conversation lists sent for machines not shown.
+	sent     *sentChats
+	sentOnce sync.Once
 	// dockAttention updates the Dock icon; replaced in tests.
 	dockAttention func(count int, alert bool)
 	// openFolder shows a folder in Finder; replaced in tests.
@@ -69,17 +72,12 @@ func (a *App) startup(ctx context.Context) {
 		Emit: func(name string, data any) { wailsruntime.EventsEmit(ctx, name, data) },
 	})
 	a.local = workspace.NewDispatcher(a.workspace)
-	machines, err := newMachines(func(id string, err error) {
-		wailsruntime.EventsEmit(ctx, "machine:lost", map[string]string{"machine": id, "error": err.Error()})
-	})
-	if machines != nil {
-		// Another machine's events, such as a scheduled task starting there,
-		// name their machine.
-		machines.event = func(id string, e daemon.Event) {
-			wailsruntime.EventsEmit(ctx, "machine:event", map[string]any{"machine": id, "name": e.Name, "data": e.Data})
-		}
-	}
+	// Events about other machines name their machine.
+	machines, err := newMachines(func(name string, data any) { wailsruntime.EventsEmit(ctx, name, data) })
 	a.machines, a.machinesError = machines, err
+	if machines != nil {
+		go a.watchChats(machines.ctx)
+	}
 }
 
 func (a *App) shutdown(context.Context) {

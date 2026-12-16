@@ -989,6 +989,16 @@ export interface Backend {
   RemoveMachine(id: string): Promise<void>;
   TestMachine(machine: Machine): Promise<MachineInfo>;
   ConnectMachine(id: string): Promise<MachineInfo>;
+  /** Where the connection to a machine stands. */
+  MachineStatus(id: string): Promise<MachineStatus>;
+  /** Tells the app which machine the window shows. */
+  ShowingMachine(id: string): Promise<void>;
+  /** Tries dropped connections again now. */
+  ReconnectMachines(): Promise<void>;
+  /** Answers a question ssh asked; ok false declines. Nothing is kept. */
+  AnswerPrompt(id: string, answer: string, ok: boolean): Promise<void>;
+  /** Installs or updates ais on a machine with this app's build. */
+  InstallAIS(id: string): Promise<MachineInfo>;
 }
 /** Another computer the app works with, reached with ssh. Only these
  * settings are kept on this Mac. */
@@ -1001,6 +1011,29 @@ export type Machine = {
   name?: string;
   /** Where ais is on the machine, when not in a usual place. */
   ais?: string;
+};
+export type MachineStatus = {
+  machine: string;
+  /** Empty when not connected and not trying to be. */
+  state: "connected" | "reconnecting" | "problem" | "";
+  kind?: string;
+  error?: string;
+  /** Failed attempts to reconnect, and the wait before the next, in ms. */
+  attempt?: number;
+  retryIn?: number;
+  /** Installing this app's ais there would fix the problem. */
+  canInstall?: boolean;
+};
+/** A question ssh asks, such as trusting a new host key. */
+export type MachinePrompt = {
+  id: string;
+  machine: string;
+  label: string;
+  text?: string;
+  /** A yes-or-no question. */
+  confirm?: boolean;
+  /** The question is gone, unanswered. */
+  done?: boolean;
 };
 export type MachineInfo = {
   machine: Machine;
@@ -1050,15 +1083,48 @@ export function onScheduleStarted(callback: (chat: ChatState) => void) {
   };
 }
 /** Calls back when the connection to another machine ends. */
-export function onMachineLost(
-  callback: (machine: string, error: string) => void,
-) {
-  const off = window.runtime?.EventsOn?.("machine:lost", (event) => {
-    const lost = event as { machine?: unknown; error?: unknown } | undefined;
-    if (typeof lost?.machine === "string")
-      callback(lost.machine, typeof lost.error === "string" ? lost.error : "");
+/** Calls back when the connection to another machine changes. */
+export function onMachineState(callback: (status: MachineStatus) => void) {
+  const off = window.runtime?.EventsOn?.("machine:state", (event) => {
+    const status = event as MachineStatus | undefined;
+    if (typeof status?.machine === "string") callback(status);
   });
   return () => off?.();
+}
+/** Calls back with each question ssh asks, and when one is gone. */
+export function onMachinePrompt(callback: (prompt: MachinePrompt) => void) {
+  const off = window.runtime?.EventsOn?.("machine:prompt", (event) => {
+    const prompt = event as MachinePrompt | undefined;
+    if (typeof prompt?.id === "string") callback(prompt);
+  });
+  return () => off?.();
+}
+/**
+ * Calls back with the open conversations of a machine the window does not
+ * show, when they change, for its alerts.
+ */
+export function onMachineChats(
+  callback: (machine: string, chats: ChatState[]) => void,
+) {
+  const off = window.runtime?.EventsOn?.("machine:chats", (event) => {
+    const e = event as { machine?: unknown; chats?: unknown } | undefined;
+    if (typeof e?.machine === "string" && Array.isArray(e.chats))
+      callback(e.machine, e.chats as ChatState[]);
+  });
+  return () => off?.();
+}
+/** A notification about a conversation on any machine. */
+export function notifyAbout(
+  machine: string,
+  title: string,
+  body: string,
+  chatId: string,
+) {
+  return backend().Notify(
+    title,
+    body,
+    machine === LOCAL ? chatId : `${machine}/${chatId}`,
+  );
 }
 /** Calls back with a conversation's ID when its notification is clicked. */
 /**
@@ -1093,6 +1159,11 @@ export const windowMethods = [
   "RemoveMachine",
   "TestMachine",
   "ConnectMachine",
+  "MachineStatus",
+  "ShowingMachine",
+  "ReconnectMachines",
+  "AnswerPrompt",
+  "InstallAIS",
 ] as const;
 type WindowMethod = (typeof windowMethods)[number];
 type WorkspaceMethod = Exclude<keyof Backend, WindowMethod>;
@@ -1269,6 +1340,12 @@ export const api: Backend = {
   RemoveMachine: async (id) => backend().RemoveMachine(id),
   TestMachine: async (machine) => backend().TestMachine(machine),
   ConnectMachine: async (id) => backend().ConnectMachine(id),
+  MachineStatus: async (id) => backend().MachineStatus(id),
+  ShowingMachine: async (id) => backend().ShowingMachine(id),
+  ReconnectMachines: async () => backend().ReconnectMachines(),
+  AnswerPrompt: async (id, answer, ok) =>
+    backend().AnswerPrompt(id, answer, ok),
+  InstallAIS: async (id) => backend().InstallAIS(id),
 };
 export const toolLabel = (tool: string) =>
   tool === "claude" ? "Claude Code" : "Codex";

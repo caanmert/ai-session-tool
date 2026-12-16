@@ -32,6 +32,13 @@ export default function MachinesSection({
   const [removing, setRemoving] = useState<Machine>();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Installing ais on a machine, and how that went.
+  const [installing, setInstalling] = useState("");
+  const [installed, setInstalled] = useState<{
+    machine: string;
+    text: string;
+    failed: boolean;
+  }>();
   const hint = useId();
   useEffect(() => {
     api
@@ -46,6 +53,22 @@ export default function MachinesSection({
     setEditing(machine ? { ...blank, ...machine } : { ...blank });
     setTest(undefined);
     setError("");
+  }
+  async function install(machine: Machine) {
+    setInstalling(machine.id);
+    setInstalled(undefined);
+    try {
+      const info = await api.InstallAIS(machine.id);
+      setInstalled({
+        machine: machine.id,
+        text: `ais ${info.version} is installed on ${machineLabel(machine)} (${info.os}/${info.arch}).`,
+        failed: false,
+      });
+    } catch (e) {
+      setInstalled({ machine: machine.id, text: errorText(e), failed: true });
+    } finally {
+      setInstalling("");
+    }
   }
   async function runTest(machine: Machine) {
     setTest({ state: "testing" });
@@ -223,6 +246,23 @@ export default function MachinesSection({
                       {m.ais ? ` · ${m.ais}` : ""}
                     </span>
                   </div>
+                  {installed?.machine === m.id && (
+                    <p
+                      className={`machine-test ${installed.failed ? "failed" : "ok"}`}
+                      role={installed.failed ? "alert" : "status"}
+                    >
+                      {installed.text}
+                    </p>
+                  )}
+                  <button
+                    className="text-button"
+                    aria-label={`Install or update ais on ${machineLabel(m)}`}
+                    title="Send this app’s ais to the machine over SSH and use it there. Agents still running on an older ais there keep running."
+                    disabled={!!editing || !!installing}
+                    onClick={() => void install(m)}
+                  >
+                    {installing === m.id ? "Installing…" : "Install ais"}
+                  </button>
                   <button
                     className="text-button"
                     aria-label={`Edit ${machineLabel(m)}`}
@@ -254,12 +294,14 @@ export default function MachinesSection({
       <h3 className="setting-subheading">Setting up a machine</h3>
       <ol className="setting-note machine-steps">
         <li>
-          Install ais on the machine, for example in <code>~/.local/bin</code>,
-          and the agents you use there, signed in.
+          Check that <code>ssh &lt;host&gt;</code> reaches the machine from
+          Terminal. ais asks here for a new host key or a key&apos;s passphrase,
+          and keeps neither.
         </li>
         <li>
-          Check that <code>ssh &lt;host&gt;</code> works in Terminal without a
-          password prompt, and accept its host key the first time.
+          Install the agents you use there, signed in. Add the machine here,
+          then <strong>Install ais</strong> sends this app&apos;s ais to it; or
+          install ais there yourself, for example in <code>~/.local/bin</code>.
         </li>
         <li>
           On Linux, run <code>loginctl enable-linger</code> there once, so its

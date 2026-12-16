@@ -49,6 +49,11 @@ jobs:
         run: |
           app=desktop/build/bin/ais-desktop.app
           test "$(lipo -archs "$app/Contents/MacOS/ais-desktop")" = arm64
+          # The ais it installs on other machines, one per platform.
+          for host in linux-amd64 linux-arm64 darwin-arm64 darwin-amd64; do
+            test -x "$app/Contents/Resources/ais/$host/ais"
+          done
+          "$app/Contents/Resources/ais/darwin-arm64/ais" --version | grep -F "$(cat "$app/Contents/Resources/ais/build")"
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
           ditto -c -k --keepParent "$app" ais-desktop-macos-arm64.zip

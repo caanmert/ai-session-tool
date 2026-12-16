@@ -1220,3 +1220,69 @@ button.search:hover {
   color: var(--muted);
   flex: none;
 }
+
+/* The shown machine's app while the connection is retried: dimmed and
+   read-only (inert), under a banner that says so. */
+.machine-frame {
+  display: contents;
+}
+.machine-frame[inert] > * {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+.machine-reconnecting {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 50;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px var(--shadow-color);
+  font-size: var(--text-sm);
+}
+.machine-reconnecting > span:not(.loader) {
+  min-width: 0;
+  color: var(--muted);
+}
+.machine-reconnecting strong {
+  color: var(--text);
+}
+.machine-reconnecting .button {
+  flex: none;
+}
+
+/* ssh's questions. */
+.ssh-prompt {
+  width: min(520px, calc(100vw - 48px));
+}
+.ssh-prompt-text {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-hover);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ssh-prompt-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.ssh-prompt-field label {
+  color: var(--text);
+  font-weight: 500;
+}
+.ssh-prompt-field small {
+  color: var(--muted);
+}
