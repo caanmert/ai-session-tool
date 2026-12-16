@@ -586,19 +586,28 @@ func (a *App) RemoveMachine(id string) error {
 	return machines.store.Remove(id)
 }
 
+// MachineTest is what Test connection found: what the machine offers, or
+// why it could not connect and whether installing ais would fix that.
+type MachineTest struct {
+	Info    *MachineInfo   `json:"info,omitempty"`
+	Problem *MachineStatus `json:"problem,omitempty"`
+}
+
 // TestMachine connects to a machine with the settings given, saved or not,
 // and says what it found.
-func (a *App) TestMachine(machine remote.Machine) (MachineInfo, error) {
+func (a *App) TestMachine(machine remote.Machine) (MachineTest, error) {
 	machines, err := a.others()
 	if err != nil {
-		return MachineInfo{}, err
+		return MachineTest{}, err
 	}
 	conn, err := machines.dialer.Dial(a.ctx, machine, nil)
 	if err != nil {
-		return MachineInfo{}, err
+		problem := machines.problem(err)
+		return MachineTest{Problem: &problem}, nil
 	}
 	defer conn.Close()
-	return info(conn), nil
+	found := info(conn)
+	return MachineTest{Info: &found}, nil
 }
 
 // ConnectMachine connects to a saved machine, if not connected yet, and says

@@ -103,8 +103,9 @@ func TestConnectionFailuresReachTheWindow(t *testing.T) {
 	if _, err := a.Call(home.ID, "Refresh", json.RawMessage(`[]`)); !errors.As(err, &e) || e.Kind != remote.KindAuth {
 		t.Fatalf("call: %v", err)
 	}
-	if _, err := a.TestMachine(remote.Machine{Alias: "elsewhere"}); !errors.As(err, &e) || e.Kind != remote.KindAuth {
-		t.Fatalf("test: %v", err)
+	if test, err := a.TestMachine(remote.Machine{Alias: "elsewhere"}); err != nil || test.Info != nil || test.Problem == nil ||
+		test.Problem.Kind != string(remote.KindAuth) || test.Problem.CanInstall || !strings.Contains(test.Problem.Error, "Permission denied") {
+		t.Fatalf("test: %+v %v", test, err)
 	}
 }
 

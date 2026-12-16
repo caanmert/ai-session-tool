@@ -987,7 +987,7 @@ export interface Backend {
   Machines(): Promise<Machine[]>;
   SaveMachine(machine: Machine): Promise<Machine>;
   RemoveMachine(id: string): Promise<void>;
-  TestMachine(machine: Machine): Promise<MachineInfo>;
+  TestMachine(machine: Machine): Promise<MachineTest>;
   ConnectMachine(id: string): Promise<MachineInfo>;
   /** Where the connection to a machine stands. */
   MachineStatus(id: string): Promise<MachineStatus>;
@@ -1035,6 +1035,8 @@ export type MachinePrompt = {
   /** The question is gone, unanswered. */
   done?: boolean;
 };
+/** What Test connection found: what a machine offers, or why it can't connect. */
+export type MachineTest = { info?: MachineInfo; problem?: MachineStatus };
 export type MachineInfo = {
   machine: Machine;
   version: string;

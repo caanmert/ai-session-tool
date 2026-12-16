@@ -323,6 +323,55 @@ func TestControlPathReachesSSHWhole(t *testing.T) {
 	}
 }
 
+// The remote command runs this app's own build of ais, and tells a machine
+// with only another version's build from one with none.
+func TestRemoteCommandFindsTheAppsBuild(t *testing.T) {
+	for _, place := range usualPlaces {
+		if !strings.Contains(place, "$HOME") {
+			if _, err := os.Stat(place); err == nil {
+				t.Skipf("ais is installed at %s here", place)
+			}
+		}
+	}
+	home := t.TempDir()
+	run := func() (string, error) {
+		cmd := exec.Command("sh", "-c", RemoteCommandFor("", "0.2.0-new"))
+		cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}
+		out, err := cmd.CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+	put := func(build, script string) {
+		dir := filepath.Join(home, ".local/share/ais/server", build)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "ais"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := run(); out != notFound || err == nil {
+		t.Fatalf("nothing installed: %q %v", out, err)
+	}
+	put("0.1.0-old", "echo old")
+	if out, err := run(); out != outdated || err == nil {
+		t.Fatalf("another version's build: %q %v", out, err)
+	}
+	put("0.2.0-new", `echo "this build: $*"`)
+	if out, err := run(); out != "this build: serve --stdio" || err != nil {
+		t.Fatalf("this app's build: %q %v", out, err)
+	}
+	// Without a build of its own, the app does not look for others.
+	cmd := exec.Command("sh", "-c", RemoteCommandFor("", ""))
+	cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}
+	if out, _ := cmd.CombinedOutput(); strings.TrimSpace(string(out)) != notFound {
+		t.Fatalf("no build: %q", out)
+	}
+	if e := classify(Machine{Alias: "home"}, errors.New("exit status 127"), 127, outdated+"\n"); e.Kind != KindIncompatible ||
+		!e.MachineOutdated || !strings.HasPrefix(e.Message, "Update ais on home") {
+		t.Fatalf("outdated: %+v", e)
+	}
+}
+
 func TestArgsKeepTheAliasAnArgument(t *testing.T) {
 	d := &Dialer{ControlDir: "/tmp/ais-ssh"}
 	args := d.Args(Machine{Alias: "me@home.tailnet", AIS: "~/bin/ais"})
@@ -348,7 +397,7 @@ func TestArgsKeepTheAliasAnArgument(t *testing.T) {
 	if slices.Contains((&Dialer{}).Args(Machine{Alias: "home"}), "ControlMaster=auto") {
 		t.Error("sharing without a folder")
 	}
-	for _, command := range []string{RemoteCommand(""), RemoteCommand("~/bin/ais"), RemoteCommand("/opt/ais/bin/ais")} {
+	for _, command := range []string{RemoteCommand(""), RemoteCommand("~/bin/ais"), RemoteCommand("/opt/ais/bin/ais"), RemoteCommandFor("", "0.1.0-abc")} {
 		inner := strings.TrimSuffix(strings.TrimPrefix(command, "sh -c '"), "'")
 		if strings.ContainsAny(inner, `'\!`) {
 			t.Errorf("the remote command needs quoting in some shells: %s", command)

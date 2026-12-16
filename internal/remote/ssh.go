@@ -90,8 +90,12 @@ func sshValue(path string) string {
 	return `"` + strings.ReplaceAll(path, "%", "%%") + `"`
 }
 
-// notFound marks the remote command's own report that ais is missing.
-const notFound = "ais-not-found"
+// notFound marks the remote command's own report that ais is missing, and
+// outdated that only builds of ais from other versions of the app are there.
+const (
+	notFound = "ais-not-found"
+	outdated = "ais-outdated"
+)
 
 // usualPlaces are where ais is installed when a non-interactive SSH shell
 // does not have it on PATH.
@@ -121,12 +125,15 @@ func RemoteCommandFor(path, build string) string {
 		script = fmt.Sprintf(`if command -v %[1]s >/dev/null 2>&1; then exec %[1]s serve --stdio; fi; echo "%[2]s: %[3]s" >&2; exit 127`, target, notFound, path)
 	} else {
 		places := strings.Join(usualPlaces, " ")
+		missing := fmt.Sprintf(`echo "%s" >&2; exit 127`, notFound)
 		if validBuild(build) {
 			places = `"` + installedPath(build) + `" ais ` + places
+			// Another version of the app installed its own build here.
+			missing = fmt.Sprintf(`for o in "%s/"*/ais; do if [ -x "$o" ]; then echo "%s" >&2; exit 127; fi; done; `, serverDir, outdated) + missing
 		} else {
 			places = "ais " + places
 		}
-		script = fmt.Sprintf(`for a in %s; do if command -v "$a" >/dev/null 2>&1; then exec "$a" serve --stdio; fi; done; echo "%s" >&2; exit 127`, places, notFound)
+		script = fmt.Sprintf(`for a in %s; do if command -v "$a" >/dev/null 2>&1; then exec "$a" serve --stdio; fi; done; %s`, places, missing)
 	}
 	return "sh -c '" + script + "'"
 }
@@ -379,6 +386,10 @@ func classify(m Machine, err error, code int, output string) *Error {
 	case has("Permission denied", "Too many authentication failures", "no supported authentication methods"):
 		e.Kind = KindAuth
 		e.Message = fmt.Sprintf("%s refused the SSH login. Check that ssh %s works in Terminal without asking for a password, using a key or an SSH agent.", name, m.Alias)
+	case has(outdated):
+		e.Kind = KindIncompatible
+		e.Message = fmt.Sprintf("Update ais on %s: it is from another version of this app.", name)
+		e.MachineOutdated = true
 	case has(notFound) || code == 127:
 		e.Kind = KindNotFound
 		e.Message = fmt.Sprintf("ais was not found on %s. Install it there, or set its path for this machine in Settings → Machines.", name)

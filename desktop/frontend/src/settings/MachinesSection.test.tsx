@@ -24,24 +24,32 @@ it("adds a machine after testing it, edits it and removes it", async () => {
   await userEvent.type(screen.getByLabelText("SSH host"), "homeserver");
   await userEvent.type(screen.getByLabelText("Name (optional)"), "Home");
   // A failed test says why.
-  backend.TestMachine.mockRejectedValueOnce(
-    new Error(
-      "homeserver's host key is not known yet. Connect once from Terminal with ssh homeserver and accept it, then try again.",
-    ),
-  );
+  backend.TestMachine.mockResolvedValueOnce({
+    problem: {
+      machine: "",
+      state: "problem",
+      kind: "host-key",
+      error:
+        "homeserver's host key is not known yet. Connect once from Terminal with ssh homeserver and accept it, then try again.",
+    },
+  });
   await userEvent.click(
     screen.getByRole("button", { name: "Test connection" }),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "host key is not known yet",
   );
+  // Installing would not fix that, so it is not offered.
+  expect(screen.queryByRole("button", { name: /install ais/i })).toBeNull();
   backend.TestMachine.mockResolvedValueOnce({
-    machine: { id: "", alias: "homeserver" },
-    version: "0.1.0",
-    protocolVersion: 1,
-    os: "linux",
-    arch: "amd64",
-    methods: [],
+    info: {
+      machine: { id: "", alias: "homeserver" },
+      version: "0.1.0",
+      protocolVersion: 1,
+      os: "linux",
+      arch: "amd64",
+      methods: [],
+    },
   });
   await userEvent.click(
     screen.getByRole("button", { name: "Test connection" }),
@@ -131,4 +139,46 @@ it("installs this app's ais on a machine", async () => {
     ),
   );
   expect(backend.InstallAIS).toHaveBeenCalledWith("m-home");
+});
+
+it("installs ais from Test connection on a new machine", async () => {
+  backend.TestMachine.mockResolvedValueOnce({
+    problem: {
+      machine: "",
+      state: "problem",
+      kind: "not-found",
+      canInstall: true,
+      error: "ais was not found on Home.",
+    },
+  });
+  backend.InstallAIS = vi.fn().mockResolvedValue({
+    machine: { id: "m-new", alias: "homeserver", name: "Home" },
+    version: "0.1.0",
+    protocolVersion: 1,
+    os: "linux",
+    arch: "amd64",
+    methods: [],
+  });
+  render(<MachinesSection />);
+  await screen.findByText("No other machines yet.");
+  await userEvent.click(screen.getByRole("button", { name: /Add machine/ }));
+  await userEvent.type(screen.getByLabelText("SSH host"), "homeserver");
+  await userEvent.type(screen.getByLabelText("Name (optional)"), "Home");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Test connection" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "ais was not found on Home.",
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Save and install ais" }),
+  );
+  expect(backend.SaveMachine).toHaveBeenCalled();
+  expect(backend.InstallAIS).toHaveBeenCalledWith("m-new");
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "ais 0.1.0 is installed on Home (linux/amd64).",
+    ),
+  );
+  expect(screen.getByText("ssh homeserver")).toBeVisible();
 });

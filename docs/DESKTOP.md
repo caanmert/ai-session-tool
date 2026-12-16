@@ -783,7 +783,8 @@ ais to the machine (see below); you can also install it yourself from a release
 archive (see [Usage](USAGE.md)) or with
 `go install github.com/caanmert/ai-session-tool/cmd/ais@latest`.
 **Test connection** connects and reports the ais version and
-system it found. Then choose the machine at the top of the sidebar. A window
+system it found; when ais is missing there, or is another version of this app's
+own, it offers **Save and install ais** (or **Save and update ais**). Then choose the machine at the top of the sidebar. A window
 shows one machine at a time; the switcher appears once there is another machine,
 and the app opens on the machine it showed last.
 
@@ -840,7 +841,9 @@ Intel and Apple processors, built from the same commit as the app, so the
 version on the machine matches the app exactly and the machine needs no
 internet access. **Install ais** in Settings → Machines, or on the error screen
 when ais is missing or too old there, copies it over SSH to
-`~/.local/share/ais/server/<build>/ais`, checks that it runs, and connects. The
+`~/.local/share/ais/server/<build>/ais`, checks that it runs, and connects. After
+the app is updated, a machine with only an earlier version's build asks for
+**Update ais**: one click installs this version's build next to it. The
 app looks there first. Each build has its own folder, so a daemon still running
 an older one keeps it until it stops; the app keeps the two newest builds. It
 adds about 74 MB to the app.
