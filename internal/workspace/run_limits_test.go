@@ -32,7 +32,10 @@ func TestRunWaitsForAFreeAgent(t *testing.T) {
 	if err := m.send(third.ID, "jump the queue"); err == nil || !strings.Contains(err.Error(), "waiting for a free agent") {
 		t.Fatalf("a waiting part takes no message: %v", err)
 	}
-	// When the working part stops, the next one starts with its task.
+	// When the working part stops, the next one starts with its task. Its
+	// turn began before startRun returned, and working time is counted in
+	// whole milliseconds, so let it work for some before stopping it.
+	time.Sleep(5 * time.Millisecond)
 	if err := m.stop(first.ID); err != nil {
 		t.Fatal(err)
 	}
