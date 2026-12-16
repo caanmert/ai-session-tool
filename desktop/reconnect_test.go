@@ -149,6 +149,11 @@ func TestInstallIsOfferedWhenItHelps(t *testing.T) {
 	}
 	m := a.machines
 	m.binaries = remote.Binaries{Dir: t.TempDir(), Build: "0.1.0-abc"}
+	// Test connection says so too, for a machine not saved yet.
+	if test, err := a.TestMachine(remote.Machine{Alias: "homeserver"}); err != nil || test.Problem == nil ||
+		test.Problem.Kind != string(remote.KindNotFound) || !test.Problem.CanInstall {
+		t.Fatalf("test connection: %+v %v", test, err)
+	}
 	for _, c := range []struct {
 		err  error
 		want bool

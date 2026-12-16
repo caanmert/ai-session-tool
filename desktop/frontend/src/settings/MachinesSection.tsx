@@ -12,7 +12,7 @@ import {
 type Test =
   | { state: "testing" }
   | { state: "ok"; info: MachineInfo }
-  | { state: "failed"; error: string };
+  | { state: "failed"; error: string; kind?: string; canInstall?: boolean };
 
 const blank: Machine = { id: "", alias: "", name: "", ais: "" };
 
@@ -54,7 +54,8 @@ export default function MachinesSection({
     setTest(undefined);
     setError("");
   }
-  async function install(machine: Machine) {
+  async function install(machine: Machine | undefined) {
+    if (!machine) return;
     setInstalling(machine.id);
     setInstalled(undefined);
     try {
@@ -73,12 +74,21 @@ export default function MachinesSection({
   async function runTest(machine: Machine) {
     setTest({ state: "testing" });
     try {
-      setTest({ state: "ok", info: await api.TestMachine(trimmed(machine)) });
+      const { info, problem } = await api.TestMachine(trimmed(machine));
+      if (info) setTest({ state: "ok", info });
+      else
+        setTest({
+          state: "failed",
+          error: problem?.error || "Could not connect.",
+          kind: problem?.kind,
+          canInstall: problem?.canInstall,
+        });
     } catch (e) {
       setTest({ state: "failed", error: errorText(e) });
     }
   }
-  async function save() {
+  /** Saves the machine being edited; returns it saved, or nothing. */
+  async function save(): Promise<Machine | undefined> {
     if (!editing || !machines) return;
     setSaving(true);
     setError("");
@@ -92,6 +102,7 @@ export default function MachinesSection({
       setEditing(undefined);
       setTest(undefined);
       onChanged?.();
+      return saved;
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -199,13 +210,25 @@ export default function MachinesSection({
         >
           Test connection
         </button>
-        <button
-          className="button primary"
-          disabled={saving || !editing.alias.trim()}
-          onClick={() => void save()}
-        >
-          {saving ? "Saving…" : "Save machine"}
-        </button>
+        {test?.state === "failed" && test.canInstall ? (
+          <button
+            className="button primary"
+            disabled={saving || !!installing || !editing.alias.trim()}
+            onClick={() => void save().then(install)}
+          >
+            {test.kind === "not-found"
+              ? "Save and install ais"
+              : "Save and update ais"}
+          </button>
+        ) : (
+          <button
+            className="button primary"
+            disabled={saving || !editing.alias.trim()}
+            onClick={() => void save()}
+          >
+            {saving ? "Saving…" : "Save machine"}
+          </button>
+        )}
       </div>
     </div>
   );
