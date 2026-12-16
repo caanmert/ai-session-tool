@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
@@ -300,6 +301,28 @@ func TestDroppedConnection(t *testing.T) {
 	}
 }
 
+// ssh reads the options as one value each, as from macOS's Application
+// Support folder: a space or a % in the folder is part of the path.
+func TestControlPathReachesSSHWhole(t *testing.T) {
+	ssh, err := exec.LookPath("ssh")
+	if err != nil {
+		t.Skip("no ssh")
+	}
+	dir := "/tmp/Application Support/ais 100%/ssh"
+	d := &Dialer{ControlDir: dir}
+	args := d.options(Machine{Alias: "home"}, false)
+	// -G prints the configuration ssh would use, without connecting; -F
+	// leaves the user's own configuration out.
+	out, err := exec.Command(ssh, append(append([]string{"-G", "-F", "/dev/null"}, args...), "home")...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("ssh refused the options: %v\n%s", err, out)
+	}
+	want := "controlpath " + d.controlPath(Machine{Alias: "home"})
+	if !slices.Contains(strings.Split(string(out), "\n"), want) {
+		t.Fatalf("ssh reads the control path as something else; want %q in:\n%s", want, out)
+	}
+}
+
 func TestArgsKeepTheAliasAnArgument(t *testing.T) {
 	d := &Dialer{ControlDir: "/tmp/ais-ssh"}
 	args := d.Args(Machine{Alias: "me@home.tailnet", AIS: "~/bin/ais"})
@@ -312,8 +335,11 @@ func TestArgsKeepTheAliasAnArgument(t *testing.T) {
 			t.Errorf("missing %s in %q", want, args)
 		}
 	}
-	if !slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "ControlPath=/tmp/ais-ssh/") }) {
+	if !slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, `ControlPath="/tmp/ais-ssh/`) }) {
 		t.Errorf("no control path: %q", args)
+	}
+	if slices.Contains((&Dialer{ControlDir: `/tmp/a"b`}).Args(Machine{Alias: "home"}), "ControlMaster=auto") {
+		t.Error("a control path ssh cannot take whole was used")
 	}
 	long := &Dialer{ControlDir: "/" + strings.Repeat("x", 90)}
 	if slices.Contains(long.Args(Machine{Alias: "home"}), "ControlMaster=auto") {

@@ -62,7 +62,7 @@ func (d *Dialer) options(m Machine, asking bool) []string {
 		"-o", "ServerAliveCountMax=3",
 	)
 	if path := d.controlPath(m); path != "" {
-		args = append(args, "-o", "ControlMaster=auto", "-o", "ControlPath="+path, "-o", "ControlPersist=60")
+		args = append(args, "-o", "ControlMaster=auto", "-o", "ControlPath="+sshValue(path), "-o", "ControlPersist=60")
 	}
 	// The caller adds "--", which ends the options, so the alias is never
 	// read as one.
@@ -77,10 +77,17 @@ func (d *Dialer) controlPath(m Machine) string {
 	}
 	sum := sha256.Sum256([]byte(m.Alias))
 	path := filepath.Join(d.ControlDir, hex.EncodeToString(sum[:5]))
-	if len(path) > maxControlPath {
+	if len(path) > maxControlPath || strings.ContainsAny(path, "\"\\\n") {
 		return ""
 	}
 	return path
+}
+
+// sshValue makes a path one value of an ssh option, as on macOS, where the
+// app's folder is in Application Support: ssh splits values at spaces and
+// expands % tokens in paths.
+func sshValue(path string) string {
+	return `"` + strings.ReplaceAll(path, "%", "%%") + `"`
 }
 
 // notFound marks the remote command's own report that ais is missing.
