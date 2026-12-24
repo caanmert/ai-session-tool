@@ -14,6 +14,10 @@ beforeEach(() => {
         AgentSkills: vi.fn().mockResolvedValue([]),
         WorkCopies: vi.fn().mockResolvedValue([]),
         SpendingLimits: vi.fn().mockResolvedValue({ claude: 0, codex: 0 }),
+        UsageWarmup: vi.fn().mockResolvedValue({
+          claude: { enabled: false, start: "09:00", days: "weekdays" },
+          codex: { enabled: false, start: "09:00", days: "weekdays" },
+        }),
       } as unknown as Backend,
     },
   });

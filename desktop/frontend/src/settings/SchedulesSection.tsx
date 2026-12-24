@@ -14,7 +14,7 @@ import {
   type ToolName,
 } from "../api";
 
-const DAYS: [string, string][] = [
+export const DAYS: [string, string][] = [
   ["daily", "Every day"],
   ["weekdays", "Weekdays"],
   ["mon", "Mondays"],

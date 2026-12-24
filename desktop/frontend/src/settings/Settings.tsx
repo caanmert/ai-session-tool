@@ -13,6 +13,7 @@ import SavedPromptsSection from "./SavedPromptsSection";
 import WorkCopiesSection from "./WorkCopiesSection";
 import SchedulesSection from "./SchedulesSection";
 import SpendingSection from "./SpendingSection";
+import WarmupSection from "./WarmupSection";
 import MachinesSection from "./MachinesSection";
 import { can, currentMachine, onThisMac } from "../machine";
 import { type Project, toolLabel, type AgentHealth, type Tool } from "../api";
@@ -239,6 +240,8 @@ export default function Settings({
 
         {on("spending") && <SpendingSection />}
 
+        {on("warmup") && <WarmupSection />}
+
         {on("skills") && (
           <SkillsSection tools={tools} projects={projects} project={project} />
         )}
@@ -292,6 +295,7 @@ export const SETTINGS_SECTIONS: [string, string][] = [
   ["data", "Your data"],
   ["agents", "Agents"],
   ["spending", "Spending limits"],
+  ["warmup", "Start a usage window before work"],
   ["skills", "Skills"],
   ["prompts", "Saved prompts"],
   ["schedules", "Scheduled tasks"],
@@ -306,6 +310,7 @@ export const SETTINGS_SECTIONS: [string, string][] = [
  */
 const SECTION_NEEDS: Record<string, string> = {
   spending: "SpendingLimits",
+  warmup: "UsageWarmup",
   skills: "AgentSkills",
   prompts: "SavedPrompts",
   schedules: "Schedules",
@@ -331,7 +336,11 @@ export const SETTINGS_PAGES: {
     label: "General",
     sections: ["look", "notifications", "data"],
   },
-  { id: "agents", label: "Agents", sections: ["agents", "spending"] },
+  {
+    id: "agents",
+    label: "Agents",
+    sections: ["agents", "spending", "warmup"],
+  },
   { id: "skills", label: "Skills", sections: ["skills"] },
   { id: "prompts", label: "Saved prompts", sections: ["prompts"] },
   { id: "schedules", label: "Scheduled tasks", sections: ["schedules"] },

@@ -23,8 +23,8 @@ disconnected or the other machine sleeps.
 
 You rarely run it yourself: ais serve --stdio starts it when needed. It listens
 only on a Unix socket in ais's data folder that only you can open, never on a
-network port, and it stops after --idle-timeout with no client, running agent or
-enabled scheduled task. Its log is daemon.log in the same folder.`,
+network port, and it stops after --idle-timeout with no client, running agent,
+enabled scheduled task or usage window setting. Its log is daemon.log in the same folder.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if idle < 0 {
@@ -61,7 +61,7 @@ func newDaemonStatusCmd(app *App) *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(app.Out, "Running: ais %s, protocol %d, process %d.\n", status.Version, status.ProtocolVersion, status.PID)
-			fmt.Fprintf(app.Out, "Clients: %d. Agents working: %d. Scheduled tasks on: %d.\n", status.Clients-1, status.Running, status.Schedules)
+			fmt.Fprintf(app.Out, "Clients: %d. Agents working: %d. Scheduled tasks on: %d. Usage window settings on: %d.\n", status.Clients-1, status.Running, status.Schedules, status.Warmups)
 			fmt.Fprintf(app.Out, "Log: %s\n", daemon.LogPath(dir))
 			return nil
 		},

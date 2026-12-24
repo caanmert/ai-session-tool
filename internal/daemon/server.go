@@ -24,7 +24,7 @@ import (
 )
 
 // DefaultIdleTimeout is how long a daemon waits with no client, running
-// agent or enabled schedule before it stops.
+// agent, enabled schedule or usage window setting before it stops.
 const DefaultIdleTimeout = 10 * time.Minute
 
 // logLimit is the log size at which a starting daemon keeps the old log as
@@ -159,7 +159,7 @@ func (s *server) wait(ctx context.Context) string {
 
 func (s *server) idle() bool {
 	status := s.status()
-	return status.Clients == 0 && status.Running == 0 && status.Schedules == 0
+	return status.Clients == 0 && status.Running == 0 && status.Schedules == 0 && status.Warmups == 0
 }
 
 func (s *server) status() Status {
@@ -173,6 +173,7 @@ func (s *server) status() Status {
 		Clients:         clients,
 		Running:         workspace.RunningAgents(s.ws),
 		Schedules:       workspace.EnabledSchedules(s.ws),
+		Warmups:         workspace.EnabledWarmups(s.ws),
 	}
 }
 

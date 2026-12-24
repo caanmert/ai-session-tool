@@ -375,6 +375,29 @@ What you start yourself is never held: your own messages, **Run now**, starting
 a run, and **Start waiting parts**. The check reads the limits as above, reusing
 a read from the last minute. If an agent can't report its usage, nothing is held.
 
+**Start a usage window before work**, in Settings → Agents, sends each agent one
+short message a set time before you usually start. A plan's 5-hour window starts
+with its first message. Started 2.5 hours before you sit down, it resets partway
+through your session, so one sitting gets close to two windows. For each agent:
+- Turn it on, say when you usually start and on which days. A message for a 09:00
+  start goes at 06:30, and the window it starts resets at 11:30. Turning it on asks
+  first. It does not change how much a plan allows in a week.
+- When the time comes, ais reads the agent's usage, which starts no turn. If a
+  5-hour window is already running, or the agent reports none, nothing is sent and
+  the last result says why. Your spending limits hold it like a scheduled task. If
+  the usage can't be read, the message is sent anyway.
+- The message asks for a one-word answer. Claude Code gets it with its smallest
+  model (`haiku`), Codex with its default model, in neither case in a project, with
+  no tools or MCP servers. Neither agent saves it as a session
+  (`--no-session-persistence`, `codex exec --ephemeral`). It opens no conversation
+  and shows no notification.
+- It runs in the ais of the machine it is set on, on that machine's clock. Set on a
+  home server, it works while this Mac sleeps. Like a scheduled task, a time that
+  passes while ais isn't running, or that it can't reach within ten minutes, is
+  recorded as **Missed** and not made up later.
+- **Send now** sends the message at once, whether or not a window is running.
+- The setting is kept in `desktop-warmup.json` in the ais data folder.
+
 ## Compare two agents
 
 With both agents installed, choose **Both, compared** in New task and describe the
@@ -803,8 +826,8 @@ machine's `ais daemon`, so a turn keeps going when the Mac sleeps, the network
 drops or the app quits; open the machine again to see where it is and answer
 what waits for you. Images you attach are sent over the connection. Type `@` to
 mention a file there. Scheduled tasks you add for a machine run there, on its clock.
-Its daemon keeps running while a task is turned on; it stops after 10 idle
-minutes only when no task is on, no agent works and no window is connected. It
+Its daemon keeps running while a task, or a usage window setting, is turned on; it stops after 10 idle
+minutes only when none is on, no agent works and no window is connected. It
 does not start by itself after the machine restarts, so after a restart tasks
 wait until the app connects again. Notifications name their conversation's machine: clicking one
 shows that machine.

@@ -971,6 +971,27 @@ try {
           SetSavedPrompts: async () => {},
           SpendingLimits: async () => ({ claude: 90, codex: 0 }),
           SetSpendingLimits: async () => {},
+          UsageWarmup: async () => ({
+            claude: {
+              enabled: true,
+              start: "09:00",
+              days: "weekdays",
+              next: new Date(Date.now() + 14 * 3_600_000).toISOString(),
+              lastAt: new Date(Date.now() - 10 * 3_600_000).toISOString(),
+              lastResult: "sent",
+            },
+            codex: {
+              enabled: false,
+              start: "09:30",
+              days: "daily",
+              lastAt: new Date(Date.now() - 34 * 3_600_000).toISOString(),
+              lastResult: "skipped",
+              lastNote:
+                "A 5-hour window was already running; it resets at 08:10.",
+            },
+          }),
+          SaveUsageWarmup: async (tool, change) => change,
+          SendUsageWarmup: async () => ({}),
           WorkCopies: async () => [
             {
               chatId: "copy-1",
@@ -1147,6 +1168,39 @@ try {
   await page.screenshot({
     path: join(tmpdir(), `ais-spending${suffix}.png`),
   });
+  // Starting a usage window before work, under Agents, also at 960×640.
+  const warmup = page.locator("section", {
+    has: page.locator("#settings-warmup"),
+  });
+  await warmup.getByLabel("Codex: I usually start at").waitFor();
+  await warmup.scrollIntoViewIfNeeded();
+  const warmupContrast = await page.evaluate(contrastFailures);
+  if (warmupContrast.length)
+    throw Error(`Usage window contrast: ${JSON.stringify(warmupContrast)}`);
+  await page.screenshot({
+    path: join(tmpdir(), `ais-warmup${suffix}.png`),
+  });
+  await resize(960, 640);
+  await warmup.scrollIntoViewIfNeeded();
+  const warmupOverflow = await page.evaluate(() => {
+    const list = document.querySelector(".warmup-list");
+    const settings = document.querySelector(".settings-page");
+    return list.scrollWidth > list.clientWidth + 1 ||
+      settings.scrollWidth > settings.clientWidth + 1
+      ? {
+          list: [list.scrollWidth, list.clientWidth],
+          settings: [settings.scrollWidth, settings.clientWidth],
+        }
+      : null;
+  });
+  if (warmupOverflow)
+    throw Error(
+      `The usage window setting overflows at 960×640: ${JSON.stringify(warmupOverflow)}`,
+    );
+  await page.screenshot({
+    path: join(tmpdir(), `ais-warmup-small${suffix}.png`),
+  });
+  await resize(1360, 900);
   // Work copies.
   await settingsPage("Work copies");
   const copies = page.locator("section", {

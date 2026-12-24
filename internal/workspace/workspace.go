@@ -37,6 +37,9 @@ type Workspace struct {
 	schedules     *scheduler
 	scheduleError error
 	stopSchedules context.CancelFunc
+	// warmup starts a usage window before work; see warmup.go.
+	warmup      *warmup
+	warmupError error
 	// emit sends an event to whoever shows the workspace; replaced in tests.
 	emit func(name string, data any)
 }
@@ -77,15 +80,23 @@ func New(options Options) *Workspace {
 		return a.chats.spendingHold(ctx, task.Tool)
 	}
 	a.scheduleError = a.schedules.load()
+	scheduleCtx, stopSchedules := context.WithCancel(ctx)
+	a.stopSchedules = stopSchedules
 	if a.chatError == nil && a.scheduleError == nil {
-		var scheduleCtx context.Context
-		scheduleCtx, a.stopSchedules = context.WithCancel(ctx)
 		go a.schedules.loop(scheduleCtx)
+	}
+	a.warmup = newWarmup(scheduleCtx, filepath.Join(dataDir, "desktop-warmup.json"), time.Now)
+	a.warmup.usage = func(ctx context.Context, tool string) AgentUsage { return a.chats.agentUsage(ctx, tool, true) }
+	a.warmup.hold = a.chats.spendingHold
+	a.warmup.ping = a.chats.sendWarmup
+	a.warmupError = a.warmup.load()
+	if a.chatError == nil && a.warmupError == nil {
+		go a.warmup.loop(scheduleCtx)
 	}
 	return a
 }
 
-// Close stops schedules, terminals and running agents, and closes the index.
+// Close stops schedules and usage window messages, terminals and running agents, and closes the index.
 func (a *Workspace) Close() {
 	if a.stopSchedules != nil {
 		a.stopSchedules()

@@ -83,6 +83,8 @@ type Status struct {
 	Running int `json:"running"`
 	// Schedules counts the scheduled tasks that are switched on.
 	Schedules int `json:"schedules"`
+	// Warmups counts the agents set to start a usage window before work.
+	Warmups int `json:"warmups,omitempty"`
 }
 
 // ShutdownParams asks a daemon to stop. Without Force it stops only when
