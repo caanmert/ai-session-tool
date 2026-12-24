@@ -94,6 +94,14 @@ func RunningAgents(a *Workspace) int {
 	return running
 }
 
+// EnabledWarmups counts the agents set to start a usage window before work.
+func EnabledWarmups(a *Workspace) int {
+	if a.warmup == nil {
+		return 0
+	}
+	return a.warmup.enabled()
+}
+
 // EnabledSchedules counts the scheduled tasks that are switched on.
 func EnabledSchedules(a *Workspace) int {
 	if a.schedules == nil {

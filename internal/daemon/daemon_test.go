@@ -230,6 +230,7 @@ func TestSocketMatchesInProcess(t *testing.T) {
 		{"ListRuns", `[]`},
 		{"Schedules", `[]`},
 		{"SpendingLimits", `[]`},
+		{"UsageWarmup", `[]`},
 		{"LiveSessions", `[]`},
 		{"Search", `[""]`},
 		{"ReadInstruction", `[` + strconvQuote(project) + `, "CLAUDE.md"]`},
@@ -292,6 +293,39 @@ func TestPrepareDirRefusesOthersAndLongPaths(t *testing.T) {
 	long := filepath.Join(t.TempDir(), strings.Repeat("x", 120))
 	if err := prepareDir(long); err == nil || !strings.Contains(err.Error(), "too long") {
 		t.Fatalf("long folder: %v", err)
+	}
+}
+
+func TestUsageWindowSettingKeepsTheDaemonRunning(t *testing.T) {
+	r := runDaemon(t, 50*time.Millisecond)
+	client := connect(t, r.dir, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := client.CallRaw(ctx, "SaveUsageWarmup", json.RawMessage(`["codex", {"enabled": true, "start": "09:00", "days": "daily"}]`)); err != nil {
+		t.Fatal(err)
+	}
+	_ = client.Close()
+	time.Sleep(300 * time.Millisecond)
+	select {
+	case err := <-r.done:
+		t.Fatalf("stopped while the setting was on: %v", err)
+	default:
+	}
+	status, err := ReadStatus(ctx, r.dir)
+	if err != nil || status.Warmups != 1 {
+		t.Fatalf("status: %+v %v", status, err)
+	}
+	if _, err := r.ws.SaveUsageWarmup("codex", workspace.WarmupAgent{Start: "09:00", Days: "daily"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-r.done:
+		r.done <- err
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("kept running after the setting was turned off")
 	}
 }
 

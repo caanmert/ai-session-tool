@@ -374,6 +374,23 @@ export type PartLimits = {
 };
 /** Stops for turns ais starts on its own, as % of any plan limit; 0 is off. */
 export type SpendingLimits = { claude: number; codex: number };
+/** One agent's setting for starting a usage window before work. */
+export type WarmupAgent = {
+  enabled: boolean;
+  /** When you usually start, HH:MM on the machine's clock. */
+  start: string;
+  /** daily, weekdays, or one weekday: mon … sun. */
+  days: string;
+  /** The time last considered, and what came of it. */
+  lastAt?: string;
+  lastResult?: "sent" | "skipped" | "held" | "failed" | "missed";
+  lastNote?: string;
+  /** When the next message goes, while on. */
+  next?: string;
+  /** Set while a message is on its way. */
+  sending?: boolean;
+};
+export type UsageWarmup = { claude: WarmupAgent; codex: WarmupAgent };
 /** The parts a run started with, and what went wrong after the first. */
 export type RunStart = { chats: ChatState[]; problem?: string };
 /** A work copy as Settings lists it. */
@@ -867,6 +884,11 @@ export interface Backend {
   /** Stops for the turns ais starts on its own. */
   SpendingLimits(): Promise<SpendingLimits>;
   SetSpendingLimits(limits: SpendingLimits): Promise<void>;
+  /** Each agent's setting for starting a usage window before work. */
+  UsageWarmup(): Promise<UsageWarmup>;
+  SaveUsageWarmup(tool: ToolName, change: WarmupAgent): Promise<WarmupAgent>;
+  /** Sends the message now, whether or not a window is running. */
+  SendUsageWarmup(tool: ToolName): Promise<WarmupAgent>;
   /** Starts a part's run's waiting parts, as its agent limit allows. */
   StartWaitingParts(chatId: string): Promise<void>;
   /** Removes a part's time and turn limits. */
@@ -1283,6 +1305,10 @@ export const api: Backend = {
     call("StartParallelRun", [project, tool, run, tasks, limits]),
   SpendingLimits: async () => call("SpendingLimits", []),
   SetSpendingLimits: async (limits) => call("SetSpendingLimits", [limits]),
+  UsageWarmup: async () => call("UsageWarmup", []),
+  SaveUsageWarmup: async (tool, change) =>
+    call("SaveUsageWarmup", [tool, change]),
+  SendUsageWarmup: async (tool) => call("SendUsageWarmup", [tool]),
   StartWaitingParts: async (chatId) => call("StartWaitingParts", [chatId]),
   LiftPartLimits: async (chatId) => call("LiftPartLimits", [chatId]),
   CopyChanges: async (chatId) => call("CopyChanges", [chatId]),

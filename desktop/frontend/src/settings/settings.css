@@ -435,6 +435,37 @@
   width: auto;
   margin-left: auto;
 }
+/* Starting a usage window before work: one row per agent. */
+.warmup-list li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: flex-start;
+}
+.warmup-list li > div span {
+  display: block;
+  white-space: normal;
+}
+.warmup-list strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.warmup-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 2px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.warmup-fields label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.warmup-fields .field {
+  width: auto;
+}
 /* Machines: the form's hints, the connection test and the setup steps. */
 .machine-form > small {
   margin-top: -4px;

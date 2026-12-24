@@ -199,6 +199,12 @@ beforeEach(() => {
     StartWaitingParts: vi.fn(),
     SpendingLimits: vi.fn().mockResolvedValue({ claude: 0, codex: 0 }),
     SetSpendingLimits: vi.fn(),
+    UsageWarmup: vi.fn().mockResolvedValue({
+      claude: { enabled: false, start: "09:00", days: "weekdays" },
+      codex: { enabled: false, start: "09:00", days: "weekdays" },
+    }),
+    SaveUsageWarmup: vi.fn(),
+    SendUsageWarmup: vi.fn(),
     LiftPartLimits: vi.fn(),
     WorkCopies: vi.fn().mockResolvedValue([]),
     StartSplitTask: vi.fn(),
