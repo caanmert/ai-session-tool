@@ -530,13 +530,25 @@ or committed and pushed are lost.
    that offers nothing wider has only the one-time buttons.
 6. Choose a **permission mode** in the message box before sending. **Plan** lets
    the agent read and propose but change nothing (Claude Code's plan mode; a
-   read-only sandbox for Codex). Claude Code also has **Ask** (the default) and
+   read-only sandbox for Codex). Claude Code also has **Ask** (the default),
    **Auto-edit**, which stops asking about file edits but still asks before
-   commands. Codex's **Default** already edits inside the project and asks for
-   anything beyond it. When Claude Code presents a plan, the card shows it and
-   approving it returns the conversation to Ask. The mode applies from the next
-   message and cannot be changed during a response. Modes that skip all
-   permission checks are not offered.
+   commands, and **Auto**. Codex's **Default** already edits inside the project
+   and asks for anything beyond it. When Claude Code presents a plan, the card
+   shows it and says which mode approving it returns to: the one the
+   conversation had before Plan. The mode applies from the next message and
+   cannot be changed during a response. Modes that skip all permission checks
+   are not offered.
+
+   **Auto** is Claude Code's own auto mode: its automatic check reviews actions
+   instead of you and blocks what it finds risky, so most commands run without
+   an approval card. Some actions still ask, such as those your own `ask` rules
+   name. It is never the default; choose it per conversation. It suits a machine
+   reached over SSH, where the "always allow" rules saved on this Mac do not
+   apply: Claude Code keeps those in each project's `.claude/settings.local.json`,
+   which normally is not in Git. An older Claude Code without Auto is refused
+   when you choose it. If Claude Code turns Auto down for another reason, such as
+   the model or a setting, the message runs in Ask and a note above the message
+   box says why.
    Approvals retain the installed agent's normal permission behavior; ais does
    not bypass permissions. Unsupported requests fail closed and may require the CLI.
 

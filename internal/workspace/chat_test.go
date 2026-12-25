@@ -52,6 +52,27 @@ func TestAgentProcess(t *testing.T) {
 	if mode == "review" {
 		result = `{"summary":"One issue","findings":[{"priority":"P2","file":"app.txt","line":1,"title":"Check result","body":"Handle the changed result."}]}`
 	}
+	// Claude Code from before Auto refuses to start in it, and wrongly claims
+	// success when a running session is asked to switch to it.
+	if mode == "auto-old" && strings.Contains(cliArgs, "--permission-mode auto") {
+		fmt.Fprintln(os.Stderr, "error: option '--permission-mode <mode>' argument 'auto' is invalid. Allowed choices are acceptEdits, bypassPermissions, default, plan.")
+		os.Exit(1)
+	}
+	if provider == "claude" && cliArgs == "--permission-mode auto --version" {
+		fmt.Println("2.1.358 (Claude Code)")
+		os.Exit(0)
+	}
+	// setMode answers a request to change a running session's mode.
+	setMode := func(want string, refusal string) {
+		v := read()
+		request := object(v["request"])
+		require(str(v["type"]) == "control_request" && str(request["subtype"]) == "set_permission_mode" && str(request["mode"]) == want, "expected a request for "+want+" mode")
+		response := map[string]any{"subtype": "success", "request_id": str(v["request_id"]), "response": map[string]any{"mode": want}}
+		if refusal != "" {
+			response = map[string]any{"subtype": "error", "request_id": str(v["request_id"]), "error": "Cannot set permission mode to auto: " + refusal}
+		}
+		emit(map[string]any{"type": "control_response", "response": response})
+	}
 	messageID := fmt.Sprintf("message-%d", os.Getpid())
 	if provider == "claude" && cliArgs == "mcp list" {
 		require(mode == "tools", "unexpected mcp list")
@@ -265,6 +286,13 @@ func TestAgentProcess(t *testing.T) {
 			model = "model-fallback"
 		}
 		emit(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": "ais-initialize"}})
+		// Auto is confirmed before the message is sent.
+		if mode == "auto" {
+			setMode("auto", "")
+		}
+		if mode == "auto-off" && strings.Contains(cliArgs, "--permission-mode auto") {
+			setMode("auto", "auto mode unavailable for this model")
+		}
 		userInput := read()
 		require(str(userInput["type"]) == "user", "expected user input")
 		content := object(userInput["message"])["content"]
@@ -315,13 +343,24 @@ func TestAgentProcess(t *testing.T) {
 			require(str(response["behavior"]) == "deny", "the planner must not leave plan mode")
 		case mode == "pipeline":
 			require(strings.HasPrefix(str(content), "Implement this plan.") && strings.Contains(str(content), "EDITED") && strings.Contains(cliArgs, "--permission-mode default"), "the builder gets the edited plan in the default mode")
-		case mode == "plan":
+		case mode == "plan" || strings.HasPrefix(mode, "plan-from-"):
 			require(strings.Contains(cliArgs, "--permission-mode plan"), "missing plan mode")
 			emit(map[string]any{"type": "control_request", "request_id": "plan", "request": map[string]any{"subtype": "can_use_tool", "tool_name": "ExitPlanMode", "input": map[string]any{"plan": "1. Add retries"},
 				"permission_suggestions": []any{map[string]any{"type": "setMode", "mode": "acceptEdits", "destination": "session"}}}})
 			response := object(object(read()["response"])["response"])
 			_, widened := response["updatedPermissions"]
 			require(str(response["behavior"]) == "allow" && !widened, "plan approval must not change permissions")
+			switch mode {
+			case "plan-from-edit":
+				setMode("acceptEdits", "")
+			case "plan-from-auto":
+				setMode("auto", "")
+			case "plan-from-auto-off":
+				setMode("auto", "auto mode disabled by settings")
+			}
+		case mode == "auto":
+			require(strings.Contains(cliArgs, "--permission-mode auto"), "missing Auto mode")
+		case mode == "auto-off":
 		case mode == "autoedit":
 			require(strings.Contains(cliArgs, "--permission-mode acceptEdits"), "missing auto-edit mode")
 		case mode != "review":

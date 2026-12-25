@@ -738,19 +738,37 @@ try {
               },
             ],
           }),
-          ChatModes: async () => [
-            {
-              id: "plan",
-              label: "Plan",
-              detail: "Reads and proposes a plan. Changes nothing.",
-            },
-            {
-              id: "",
-              label: "Default",
-              detail:
-                "Edits files in the project. Asks before commands that need more access.",
-            },
-          ],
+          ChatModes: async (id) =>
+            [
+              {
+                id: "plan",
+                label: "Plan",
+                detail: "Reads and proposes a plan. Changes nothing.",
+              },
+              ...(chats[id].tool === "claude"
+                ? [
+                    { id: "", label: "Ask", detail: "Asks before editing." },
+                    {
+                      id: "acceptEdits",
+                      label: "Auto-edit",
+                      detail: "Edits files in the project without asking.",
+                    },
+                    {
+                      id: "auto",
+                      label: "Auto",
+                      detail: "An automatic check reviews actions.",
+                    },
+                  ]
+                : []),
+              {
+                id: "",
+                label: "Default",
+                detail:
+                  "Edits files in the project. Asks before commands that need more access.",
+              },
+            ].filter(
+              (mode) => chats[id].tool !== "claude" || mode.label !== "Default",
+            ),
           SetChatMode: async () => {},
           AgentHealth: async () => [
             {
@@ -2191,6 +2209,63 @@ try {
     ).clientHeight,
   }));
   console.log(JSON.stringify({ engine, errors, overflow, historyOverflow }));
+
+  // Claude Code's four permission modes, the note about a refused mode and a
+  // plan to approve, in the minimum window.
+  await page.evaluate(() => {
+    const chat = window.__aisDemo.review;
+    Object.assign(chat, {
+      review: undefined,
+      title: "Rotate the API keys",
+      messages: [
+        { id: "m1", role: "user", kind: "text", text: "Plan the key rotation" },
+      ],
+      mode: "plan",
+      modeNotice:
+        "Claude Code turned Auto down (auto mode unavailable for this model), so this conversation is in Ask.",
+      status: "waiting",
+      approvals: [
+        {
+          id: "fixture-plan",
+          title: "Approve this plan?",
+          detail: "{}",
+          questions: [],
+          plan: "1. Add a key store\n2. Rotate the keys daily",
+          afterPlan:
+            "Auto: Edits files and runs commands without asking you about most of them. Claude Code's automatic check reviews them instead and blocks what it finds risky.",
+        },
+      ],
+    });
+    chat.version++;
+  });
+  const modes = page
+    .locator(".chat-workspace:not([hidden])")
+    .getByRole("radiogroup", { name: "Permission mode" });
+  await modes.getByRole("radio", { name: "Auto", exact: true }).waitFor();
+  await page.getByText("Approving continues in").waitFor();
+  await checkContrast();
+  const cutOff = await page.evaluate(() => {
+    const composer = document
+      .querySelector(".chat-workspace:not([hidden]) .chat-composer")
+      .getBoundingClientRect();
+    return (
+      composer.bottom > innerHeight ||
+      [
+        ...document.querySelectorAll(
+          ".chat-workspace:not([hidden]) .chat-composer button",
+        ),
+      ].some((button) => {
+        const at = button.getBoundingClientRect();
+        return (
+          at.width && (at.right > composer.right || at.left < composer.left)
+        );
+      })
+    );
+  });
+  await page.screenshot({
+    path: join(tmpdir(), `ais-modes-small${suffix}.png`),
+  });
+  if (cutOff) throw Error("The permission modes are cut off at 960×640");
 
   if (errors.length || overflow.body || overflow.composer) process.exitCode = 1;
 } finally {

@@ -42,6 +42,7 @@ beforeEach(() => {
         label: "Auto-edit",
         detail: "Edits without asking.",
       },
+      { id: "auto", label: "Auto", detail: "A check reviews actions." },
     ]),
     SetChatMode: vi.fn().mockResolvedValue(undefined),
     AnswerChat: vi.fn().mockResolvedValue(undefined),
@@ -140,6 +141,7 @@ test("presents a plan for approval as readable text", async () => {
       detail: "{}",
       questions: [],
       plan: "## Plan\n\n1. Add a key store\n2. Rotate daily",
+      afterPlan: "Auto: A check reviews actions.",
     },
   ];
   show();
@@ -148,6 +150,9 @@ test("presents a plan for approval as readable text", async () => {
   });
   expect(within(card).getByRole("heading", { name: "Plan" })).toBeVisible();
   expect(within(card).getByText("Rotate daily")).toBeVisible();
+  expect(card).toHaveTextContent(
+    "Approving continues in Auto: A check reviews actions.",
+  );
   await userEvent.click(
     within(card).getByRole("button", { name: /Keep planning/ }),
   );
@@ -163,10 +168,15 @@ test("changes the permission mode from the message box", async () => {
     name: "Permission mode",
   });
   const modes = within(picker).getAllByRole("radio");
-  expect(modes.map((o) => o.textContent)).toEqual(["Plan", "Ask", "Auto-edit"]);
+  expect(modes.map((o) => o.textContent)).toEqual([
+    "Plan",
+    "Ask",
+    "Auto-edit",
+    "Auto",
+  ]);
   expect(within(picker).getByRole("radio", { name: "Ask" })).toBeChecked();
   // One stop in the tab order; the arrow keys move between the modes.
-  expect(modes.map((o) => o.tabIndex)).toEqual([-1, 0, -1]);
+  expect(modes.map((o) => o.tabIndex)).toEqual([-1, 0, -1, -1]);
   modes[1].focus();
   await userEvent.keyboard("{ArrowRight}");
   expect(modes[2]).toHaveFocus();
@@ -178,6 +188,13 @@ test("changes the permission mode from the message box", async () => {
   );
   await userEvent.click(within(picker).getByRole("radio", { name: "Plan" }));
   expect(await screen.findByText("finish the response first")).toBeVisible();
+});
+
+test("says why the conversation is not in the chosen mode", async () => {
+  chat.modeNotice =
+    "Claude Code turned Auto down (auto mode unavailable for this model), so this conversation is in Ask.";
+  show();
+  expect(await screen.findByText(chat.modeNotice)).toBeVisible();
 });
 
 test("hides the mode picker when the agent lists no modes, and disables it while working", async () => {

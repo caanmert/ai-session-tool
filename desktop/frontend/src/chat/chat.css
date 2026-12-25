@@ -515,6 +515,10 @@
   font-weight: 600;
   color: var(--text);
 }
+/* Above the buttons, where a plan says which mode follows. */
+.approval-option-note:has(+ .approval-actions) {
+  margin-bottom: 10px;
+}
 
 /* Permission mode in the composer toolbar */
 .mode-picker {
