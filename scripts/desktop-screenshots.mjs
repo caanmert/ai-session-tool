@@ -992,6 +992,22 @@ try {
           }),
           SaveUsageWarmup: async (tool, change) => change,
           SendUsageWarmup: async () => ({}),
+          Machines: async () => [
+            { id: "m-home", alias: "homeserver", name: "Home server" },
+            { id: "m-build", alias: "me@build.example.com" },
+          ],
+          MachineBoot: async (id) =>
+            id === "m-home"
+              ? {
+                  supported: true,
+                  on: true,
+                  linger: false,
+                  envFile: "/home/me/.local/share/ais/daemon/daemon.env",
+                  notSaved: ["ANTHROPIC_API_KEY", "GH_TOKEN"],
+                }
+              : { supported: true, on: false, linger: true },
+          ShowingMachine: async () => {},
+          MachineStatus: async (machine) => ({ machine, state: "" }),
           WorkCopies: async () => [
             {
               chatId: "copy-1",
@@ -1199,6 +1215,34 @@ try {
     );
   await page.screenshot({
     path: join(tmpdir(), `ais-warmup-small${suffix}.png`),
+  });
+  await resize(1360, 900);
+  // Machines, with starting ais at boot, also at 960×640.
+  await settingsPage("Machines");
+  const machines = page.locator("section", {
+    has: page.locator("#settings-machines"),
+  });
+  await machines.getByText("only once you log in there").waitFor();
+  await machines.getByText("Off: after a restart").waitFor();
+  const machinesContrast = await page.evaluate(contrastFailures);
+  if (machinesContrast.length)
+    throw Error(`Machines contrast: ${JSON.stringify(machinesContrast)}`);
+  await page.screenshot({
+    path: join(tmpdir(), `ais-machines${suffix}.png`),
+  });
+  await resize(960, 640);
+  const machinesOverflow = await page.evaluate(() =>
+    [".machine-boot", ".settings-page"]
+      .flatMap((name) => [...document.querySelectorAll(name)])
+      .filter((el) => el.scrollWidth > el.clientWidth + 1)
+      .map((el) => [el.className, el.scrollWidth, el.clientWidth]),
+  );
+  if (machinesOverflow.length)
+    throw Error(
+      `The Machines settings overflow at 960×640: ${JSON.stringify(machinesOverflow)}`,
+    );
+  await page.screenshot({
+    path: join(tmpdir(), `ais-machines-small${suffix}.png`),
   });
   await resize(1360, 900);
   // Work copies.

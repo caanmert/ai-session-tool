@@ -71,7 +71,7 @@ func (d *Dialer) Install(ctx context.Context, m Machine, b Binaries) (string, er
 	if !validBuild(b.Build) || b.Dir == "" {
 		return "", &Error{Kind: KindFailed, Machine: m.Label(), Message: "this build of the app carries no ais to install; install ais on " + m.Label() + " by hand"}
 	}
-	out, err := d.run(ctx, m, "uname -s; uname -m", nil)
+	out, err := d.run(ctx, m, installing, "uname -s; uname -m", nil)
 	if err != nil {
 		return "", err
 	}
@@ -97,15 +97,17 @@ func (d *Dialer) Install(ctx context.Context, m Machine, b Binaries) (string, er
 		`cd "` + serverDir + `" && ls -1t | tail -n +3 | while read -r old; do [ "$old" = "` + b.Build + `" ] || rm -rf "./$old"; done`,
 		`exit 0`,
 	}, "; ")
-	if _, err := d.run(ctx, m, script, binary); err != nil {
+	if _, err := d.run(ctx, m, installing, script, binary); err != nil {
 		return "", err
 	}
 	return installedPath(b.Build), nil
 }
 
+const installing = "installing ais"
+
 // run runs a script with sh on the machine, without asking the user
-// anything, and returns its output.
-func (d *Dialer) run(ctx context.Context, m Machine, script string, stdin *os.File) (string, error) {
+// anything, and returns its output. doing names it in an error.
+func (d *Dialer) run(ctx context.Context, m Machine, doing, script string, stdin *os.File) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	program := d.SSH
@@ -133,10 +135,11 @@ func (d *Dialer) run(ctx context.Context, m Machine, script string, stdin *os.Fi
 		if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
 			code = exit.ExitCode()
 		}
-		if code != 255 && stderr.String() != "" {
-			return "", &Error{Kind: KindFailed, Machine: m.Label(), Message: "installing ais on " + m.Label() + " failed", Output: stderr.String()}
+		e := classify(m, err, code, stderr.String())
+		if code != 255 && stderr.String() != "" && e.Kind != KindNotFound && e.Kind != KindIncompatible {
+			return "", &Error{Kind: KindFailed, Machine: m.Label(), Message: doing + " on " + m.Label() + " failed", Output: stderr.String()}
 		}
-		return "", classify(m, err, code, stderr.String())
+		return "", e
 	}
 	return stdout.String(), nil
 }

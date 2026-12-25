@@ -1021,6 +1021,10 @@ export interface Backend {
   AnswerPrompt(id: string, answer: string, ok: boolean): Promise<void>;
   /** Installs or updates ais on a machine with this app's build. */
   InstallAIS(id: string): Promise<MachineInfo>;
+  /** Whether ais starts there when the machine does. */
+  MachineBoot(id: string): Promise<MachineBoot>;
+  /** Turns that on or off. A running ais there keeps running. */
+  SetMachineBoot(id: string, on: boolean): Promise<MachineBoot>;
 }
 /** Another computer the app works with, reached with ssh. Only these
  * settings are kept on this Mac. */
@@ -1067,6 +1071,21 @@ export type MachineInfo = {
   arch: string;
   /** The workspace methods the window may call there. */
   methods: string[];
+};
+/** Whether ais starts when a machine does, through systemd there. */
+export type MachineBoot = {
+  /** False where nothing can start it, for the reason given. */
+  supported: boolean;
+  reason?: string;
+  on: boolean;
+  /** Whether systemd starts the user's services at boot, not at login.
+   * Missing when the machine did not say. */
+  linger?: boolean;
+  unit?: string;
+  /** Where to add variables for it, and the ones left out as possible
+   * secrets when it was turned on. */
+  envFile?: string;
+  notSaved?: string[];
 };
 export const machineLabel = (machine: Machine) => machine.name || machine.alias;
 declare global {
@@ -1188,6 +1207,8 @@ export const windowMethods = [
   "ReconnectMachines",
   "AnswerPrompt",
   "InstallAIS",
+  "MachineBoot",
+  "SetMachineBoot",
 ] as const;
 type WindowMethod = (typeof windowMethods)[number];
 type WorkspaceMethod = Exclude<keyof Backend, WindowMethod>;
@@ -1374,6 +1395,8 @@ export const api: Backend = {
   AnswerPrompt: async (id, answer, ok) =>
     backend().AnswerPrompt(id, answer, ok),
   InstallAIS: async (id) => backend().InstallAIS(id),
+  MachineBoot: async (id) => backend().MachineBoot(id),
+  SetMachineBoot: async (id, on) => backend().SetMachineBoot(id, on),
 };
 export const toolLabel = (tool: string) =>
   tool === "claude" ? "Claude Code" : "Codex";

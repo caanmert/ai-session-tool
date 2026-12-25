@@ -687,3 +687,32 @@ func (a *App) InstallAIS(id string) (MachineInfo, error) {
 	}
 	return a.ConnectMachine(id)
 }
+
+// MachineBoot says whether ais starts there when the machine does.
+func (a *App) MachineBoot(id string) (daemon.Boot, error) {
+	machines, machine, err := a.other(id)
+	if err != nil {
+		return daemon.Boot{}, err
+	}
+	return machines.dialer.Boot(a.ctx, machine)
+}
+
+// SetMachineBoot turns starting ais with the machine on or off. A running
+// daemon there and its agents keep running.
+func (a *App) SetMachineBoot(id string, on bool) (daemon.Boot, error) {
+	machines, machine, err := a.other(id)
+	if err != nil {
+		return daemon.Boot{}, err
+	}
+	return machines.dialer.SetBoot(a.ctx, machine, on)
+}
+
+// other returns a saved machine, with the manager that reaches it.
+func (a *App) other(id string) (*machines, remote.Machine, error) {
+	machines, err := a.others()
+	if err != nil {
+		return nil, remote.Machine{}, err
+	}
+	machine, err := machines.store.Get(id)
+	return machines, machine, err
+}

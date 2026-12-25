@@ -32,6 +32,12 @@ func TestMain(m *testing.M) {
 	case "claude":
 		os.Exit(fakeagent.Claude(os.Args[1:]))
 	}
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		// Started as ais without its role: running the tests from here would
+		// start this again, without end.
+		fmt.Fprintln(os.Stderr, "AIS_TEST_ROLE is not set for", os.Args[1:])
+		os.Exit(2)
+	}
 	os.Exit(m.Run())
 }
 

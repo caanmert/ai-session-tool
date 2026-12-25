@@ -116,13 +116,18 @@ func RemoteCommand(path string) string { return RemoteCommandFor(path, "") }
 // RemoteCommandFor is RemoteCommand that first tries the ais this app
 // installed, build, when path is not set.
 func RemoteCommandFor(path, build string) string {
+	return "sh -c '" + aisScript(path, build, "serve --stdio") + "'"
+}
+
+// aisScript finds ais on the machine and runs it with args, for sh.
+func aisScript(path, build, args string) string {
 	var script string
 	if path != "" {
 		target := path
 		if rest, ok := strings.CutPrefix(path, "~/"); ok {
 			target = `"$HOME/` + rest + `"`
 		}
-		script = fmt.Sprintf(`if command -v %[1]s >/dev/null 2>&1; then exec %[1]s serve --stdio; fi; echo "%[2]s: %[3]s" >&2; exit 127`, target, notFound, path)
+		script = fmt.Sprintf(`if command -v %[1]s >/dev/null 2>&1; then exec %[1]s %[4]s; fi; echo "%[2]s: %[3]s" >&2; exit 127`, target, notFound, path, args)
 	} else {
 		places := strings.Join(usualPlaces, " ")
 		missing := fmt.Sprintf(`echo "%s" >&2; exit 127`, notFound)
@@ -133,9 +138,9 @@ func RemoteCommandFor(path, build string) string {
 		} else {
 			places = "ais " + places
 		}
-		script = fmt.Sprintf(`for a in %s; do if command -v "$a" >/dev/null 2>&1; then exec "$a" serve --stdio; fi; done; %s`, places, missing)
+		script = fmt.Sprintf(`for a in %s; do if command -v "$a" >/dev/null 2>&1; then exec "$a" %s; fi; done; %s`, places, args, missing)
 	}
-	return "sh -c '" + script + "'"
+	return script
 }
 
 // Conn is a connection to a machine's daemon.
@@ -393,7 +398,7 @@ func classify(m Machine, err error, code int, output string) *Error {
 	case has(notFound) || code == 127:
 		e.Kind = KindNotFound
 		e.Message = fmt.Sprintf("ais was not found on %s. Install it there, or set its path for this machine in Settings → Machines.", name)
-	case has(`unknown command "serve"`, `unknown command "daemon"`):
+	case has(`unknown command "serve"`, `unknown command "daemon"`, `for "ais daemon"`, "unknown flag: --json"):
 		e.Kind = KindIncompatible
 		e.Message = fmt.Sprintf("Update ais on %s: it is too old to work with the app.", name)
 		e.MachineOutdated = true
