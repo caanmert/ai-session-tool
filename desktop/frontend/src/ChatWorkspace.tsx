@@ -1223,6 +1223,12 @@ export default function ChatWorkspace({
               </button>
             </div>
           )}
+          {!state.review && state.modeNotice && (
+            <div className="holder-note" role="status">
+              <Icon name="alert" size={13} />
+              <span>{state.modeNotice}</span>
+            </div>
+          )}
           {!state.review && queueNote && (
             <p className="queue-note" role="status">
               {queueNote}
@@ -1717,6 +1723,13 @@ function ApprovalCard({
             </pre>
           </>
         )
+      )}
+      {approval.plan && approval.afterPlan && (
+        <p className="approval-option-note">
+          Approving continues in{" "}
+          <strong>{approval.afterPlan.split(": ")[0]}</strong>
+          {approval.afterPlan.slice(approval.afterPlan.split(": ")[0].length)}
+        </p>
       )}
       {approval.questions.map((question) => (
         <label className="approval-question" key={question.id}>

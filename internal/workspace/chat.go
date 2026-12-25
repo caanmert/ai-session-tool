@@ -67,6 +67,9 @@ type ChatApproval struct {
 	Options []ApprovalOption `json:"options,omitempty"`
 	// Plan holds the proposed plan when the agent asks to leave plan mode.
 	Plan string `json:"plan,omitempty"`
+	// AfterPlan describes the permission mode that approving the plan returns
+	// the conversation to.
+	AfterPlan string `json:"afterPlan,omitempty"`
 }
 type ChatState struct {
 	Settings         ModelSettings `json:"settings"`
@@ -100,20 +103,25 @@ type ChatState struct {
 	// Limits bound a part of a parallel run; see run_limits.go.
 	Limits *PartLimits `json:"limits,omitempty"`
 	// Mode is the permission mode for the next message; see chat_modes.go.
-	Mode      string         `json:"mode"`
-	ID        string         `json:"id"`
-	Tool      string         `json:"tool"`
-	Project   string         `json:"project"`
-	SessionID string         `json:"sessionId"`
-	SourceKey string         `json:"sourceKey"`
-	Title     string         `json:"title"`
-	Status    string         `json:"status"`
-	Error     string         `json:"error"`
-	Messages  []ChatMessage  `json:"messages"`
-	Approvals []ChatApproval `json:"approvals"`
-	Review    *ReviewState   `json:"review,omitempty"`
-	UpdatedAt time.Time      `json:"updatedAt"`
-	Shortened bool           `json:"shortened"`
+	Mode string `json:"mode"`
+	// PlanFrom is the mode the conversation had before Plan; an approved plan
+	// returns it there.
+	PlanFrom string `json:"planFrom,omitempty"`
+	// ModeNotice says why the conversation is not in the mode the user chose.
+	ModeNotice string         `json:"modeNotice,omitempty"`
+	ID         string         `json:"id"`
+	Tool       string         `json:"tool"`
+	Project    string         `json:"project"`
+	SessionID  string         `json:"sessionId"`
+	SourceKey  string         `json:"sourceKey"`
+	Title      string         `json:"title"`
+	Status     string         `json:"status"`
+	Error      string         `json:"error"`
+	Messages   []ChatMessage  `json:"messages"`
+	Approvals  []ChatApproval `json:"approvals"`
+	Review     *ReviewState   `json:"review,omitempty"`
+	UpdatedAt  time.Time      `json:"updatedAt"`
+	Shortened  bool           `json:"shortened"`
 	// Earlier counts the older messages a read left out; ChatEarlier loads
 	// them. Never saved: it describes one read.
 	Earlier int   `json:"earlier,omitempty"`
@@ -645,6 +653,7 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 	c.state.Status = "running"
 	c.state.Closed = false
 	c.state.Error = ""
+	c.state.ModeNotice = ""
 	c.state.ActiveModel = ""
 	c.state.Approvals = []ChatApproval{}
 	c.pending = map[string]*pendingApproval{}

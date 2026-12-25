@@ -58,11 +58,7 @@ func sentTurn(state ChatState, text, display string, images []savedImage) *SentT
 		sent.Folder = ""
 		sent.Permissions = "Review only: it works in an empty folder and can't change files or use tools that need approval."
 	} else {
-		for _, option := range chatModes(state.Tool) {
-			if option.ID == state.Mode {
-				sent.Permissions = option.Label + ": " + option.Detail
-			}
-		}
+		sent.Permissions = modeText(state.Tool, state.Mode)
 		if state.Tool == "codex" {
 			sent.WebSearch = state.WebSearch
 		}

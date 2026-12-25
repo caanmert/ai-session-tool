@@ -224,6 +224,8 @@ export type ChatApproval = {
   options?: ApprovalOption[];
   /** The proposed plan, when the agent asks to leave plan mode. */
   plan?: string;
+  /** The permission mode that approving the plan returns to, and what it does. */
+  afterPlan?: string;
 };
 /** A permission mode the conversation's agent supports. */
 export type ModeOption = { id: string; label: string; detail: string };
@@ -676,6 +678,8 @@ export type ChatState = {
   comparison?: string;
   /** Permission mode for the next message; "" is the agent's normal asking. */
   mode?: string;
+  /** Why the conversation is not in the mode that was chosen. */
+  modeNotice?: string;
   settings?: ModelSettings;
   reviewerSettings?: ModelSettings;
   activeModel?: string;

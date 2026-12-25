@@ -95,6 +95,23 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 	resultReceived := false
 	sessionState := ""
 	started := false
+	begin := func() error {
+		started = true
+		// Plain text stays a string; images are sent inline as content blocks.
+		var content any = text
+		if len(images) > 0 {
+			blocks := []any{map[string]any{"type": "text", "text": text}}
+			for _, image := range images {
+				blocks = append(blocks, map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": image.MediaType, "data": image.Data}})
+			}
+			content = blocks
+		}
+		if err := p.send(map[string]any{"type": "user", "session_id": sessionID, "parent_tool_use_id": nil, "message": map[string]any{"role": "user", "content": content}}); err != nil {
+			return err
+		}
+		timer.Stop()
+		return nil
+	}
 	tools := map[string]string{}
 	// Claude Code sends each finished block of a message as its own assistant
 	// event, so a block's index in the stream is the number of blocks of its
@@ -108,6 +125,9 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 			return "", errors.New("Claude initialization timed out; check its installation and sign-in")
 		case packet, ok := <-p.packets:
 			if !ok {
+				if mode == modeAuto && !started && autoRejected(p.stderr.String()) {
+					return "", errNoAuto
+				}
 				return "", p.failure()
 			}
 			if packet.Err != nil {
@@ -117,28 +137,34 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 			switch str(v["type"]) {
 			case "control_response":
 				response := object(v["response"])
-				if str(response["request_id"]) != "ais-initialize" {
-					continue
-				}
-				if str(response["subtype"]) == "error" {
-					return "", fmt.Errorf("Claude initialization: %s", str(response["error"]))
-				}
-				if !started {
-					started = true
+				failed := str(response["subtype"]) == "error"
+				switch str(response["request_id"]) {
+				case "ais-initialize":
+					if failed {
+						return "", fmt.Errorf("Claude initialization: %s", str(response["error"]))
+					}
+					if started {
+						continue
+					}
 					c.sessionID(sessionID)
-					// Plain text stays a string; images are sent inline as content blocks.
-					var content any = text
-					if len(images) > 0 {
-						blocks := []any{map[string]any{"type": "text", "text": text}}
-						for _, image := range images {
-							blocks = append(blocks, map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": image.MediaType, "data": image.Data}})
-						}
-						content = blocks
+					// Where Auto is unavailable, Claude Code starts in its
+					// asking mode without saying so. Ask for Auto again: the
+					// answer has the reason, before anything is sent.
+					if mode == modeAuto {
+						err = askMode(p, mode)
+					} else {
+						err = begin()
 					}
-					if err = p.send(map[string]any{"type": "user", "session_id": sessionID, "parent_tool_use_id": nil, "message": map[string]any{"role": "user", "content": content}}); err != nil {
-						return "", err
+				case modeRequest:
+					if failed {
+						c.autoUnavailable(str(response["error"]))
 					}
-					timer.Stop()
+					if !started {
+						err = begin()
+					}
+				}
+				if err != nil {
+					return "", err
 				}
 			case "control_request":
 				go claudeRequest(ctx, c, p, v, state.Review != nil)
@@ -298,6 +324,7 @@ func claudeRequest(ctx context.Context, c *chatSession, p *jsonProcess, v jsonOb
 	if name == "ExitPlanMode" {
 		view.Title = "Approve this plan?"
 		view.Plan = str(input["plan"])
+		view.AfterPlan = c.afterPlan()
 		view.Options = nil
 	}
 	if len(view.Detail) > 50000 {
@@ -338,14 +365,14 @@ func claudeRequest(ctx context.Context, c *chatSession, p *jsonProcess, v jsonOb
 	}
 	respond(result)
 	if name == "ExitPlanMode" {
-		// The agent leaves plan mode once its plan is approved; follow it so
-		// the next message is not sent in plan mode again.
-		c.mu.Lock()
-		if c.state.Mode == modePlan {
-			c.state.Mode = modeDefault
-			c.change()
+		// The agent leaves plan mode for its asking mode once its plan is
+		// approved. Return the conversation, and the rest of this response,
+		// to the mode it had before Plan.
+		if next := c.leavePlan(); next != modeDefault {
+			if err := askMode(p, next); err != nil {
+				p.close()
+			}
 		}
-		c.mu.Unlock()
 	}
 }
 
