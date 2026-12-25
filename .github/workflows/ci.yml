@@ -9,15 +9,20 @@ permissions:
   contents: read
 
 jobs:
-  desktop:
+  # Everything for macOS is one job. GitHub often has no second macOS runner
+  # free, and cancels a job that waits 15 minutes for one.
+  macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: desktop/go.mod
+          # Also for the CLI module's tests below.
           cache-dependency-path: |
+            go.mod
             go.sum
+            desktop/go.mod
             desktop/go.sum
       - uses: actions/setup-node@v7
         with:
@@ -65,13 +70,22 @@ jobs:
           name: ais-desktop-macos-arm64
           path: ais-desktop-macos-arm64.zip
           if-no-files-found: error
+      # The CLI module, with its own Go version, also when a step above failed.
+      - uses: actions/setup-go@v7
+        if: ${{ !cancelled() }}
+        with:
+          go-version-file: go.mod
+          # The first setup-go restores and saves the cache for both.
+          cache: false
+      - name: "CLI: go vet"
+        if: ${{ !cancelled() }}
+        run: go version && go vet ./...
+      - name: "CLI: go test"
+        if: ${{ !cancelled() }}
+        run: go test -race ./...
 
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
