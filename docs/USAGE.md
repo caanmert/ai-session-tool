@@ -454,8 +454,10 @@ app is disconnected or the Mac sleeps.
 | --- | --- |
 | `ais serve --stdio` | Relays standard input and output to the daemon, starting it if needed; the app runs this over SSH |
 | `ais daemon` | Runs the daemon in the foreground; `--idle-timeout` (default `10m`, `0` never) stops it when nothing is left to do |
-| `ais daemon status` | Says whether it runs, its version and process, and how many clients, working agents, enabled scheduled tasks and usage window settings it has |
+| `ais daemon status` | Says whether it runs, its version and process, and how many clients, working agents, enabled scheduled tasks and usage window settings it has, and whether it starts with the machine; `--json` prints that as JSON |
 | `ais daemon stop` | Stops it when no agent is working; `--force` stops working agents too |
+| `ais daemon install` | Starts it whenever the machine starts, on Linux with systemd; see below |
+| `ais daemon uninstall` | Turns that off again |
 
 The daemon listens only on `daemon/daemon.sock` in the ais data directory, which
 only you can open (mode 700, socket 600), and accepts connections only from your
@@ -464,7 +466,36 @@ log is `daemon/daemon.log` in the same folder. On Linux with systemd, it runs as
 transient user service (`ais-daemon-*.service`), so logging out does not end it;
 set `AIS_DAEMON_LAUNCH=process` to start it as a plain background process instead.
 A newer ais replaces an idle daemon of an older protocol and leaves a busy one
-running until its agents finish.
+running until its agents finish. Parallel runs in `tmux` go on when the daemon
+stops.
+
+**Starting with the machine.** The daemon normally starts when the app connects,
+so after a restart scheduled tasks and usage window messages wait for that. On
+Linux with systemd, `ais daemon install`, or **Start ais when this machine
+starts** in the app under Settings → Machines, starts it at boot instead:
+
+- It writes a systemd user service, `ais-daemon-boot-*.service`, in
+  `~/.config/systemd/user`, and starts the daemon now if none is running. While
+  it is on, the daemon does not stop for being idle, and systemd starts it again
+  if it fails. `ais daemon stop` still stops it until the next connection or
+  restart.
+- systemd starts a user's services at boot only when lingering is on. Run
+  `loginctl enable-linger` once, or `sudo loginctl enable-linger $USER` if that
+  is refused, as on systems without polkit. `ais daemon status` says when it is
+  off.
+- The service keeps the `PATH` of the shell or connection that turned it on, and
+  settings such as `CODEX_HOME` and `TZ`, so agents are found as they are there.
+  Run `ais daemon install` again after your `PATH` changes. Variables that can
+  hold secrets, such as `ANTHROPIC_API_KEY` or a proxy, are named but not
+  written; if agents need them, add them as `NAME=value` lines to
+  `daemon/daemon.env` in the ais data directory, readable only by you
+  (`chmod 600`).
+- It runs `daemon/ais` in the data directory, a link to the ais that last served
+  the app, so it follows updates. After an update, an idle daemon of the
+  previous version is replaced when the app connects; a busy one, or one another
+  window uses, is kept until a later connection finds it idle.
+- `ais daemon uninstall` removes the service. The running daemon and its agents
+  go on, and it stops when it has nothing to do, as before.
 
 To use a machine from the desktop app: make sure `ssh <host>` reaches it from
 the Mac, and on Linux run `loginctl enable-linger` there once so systemd does

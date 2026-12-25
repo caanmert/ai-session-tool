@@ -12,6 +12,9 @@ beforeEach(() => {
     SaveMachine: vi.fn(async (m) => ({ ...m, id: m.id || "m-new" })),
     RemoveMachine: vi.fn().mockResolvedValue(undefined),
     TestMachine: vi.fn(),
+    MachineBoot: vi
+      .fn()
+      .mockResolvedValue({ supported: true, on: false, linger: true }),
   };
   window.go = fakeDesktop({ main: { App: backend as unknown as Backend } });
 });
@@ -139,6 +142,12 @@ it("installs this app's ais on a machine", async () => {
     ),
   );
   expect(backend.InstallAIS).toHaveBeenCalledWith("m-home");
+  // Start at boot is read again with the ais just installed.
+  const reads = backend.MachineBoot.mock.calls.length;
+  expect(reads).toBeGreaterThan(1);
+  expect(
+    screen.getByRole("switch", { name: "Start ais when Home starts" }),
+  ).not.toBeChecked();
 });
 
 it("installs ais from Test connection on a new machine", async () => {

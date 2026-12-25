@@ -796,7 +796,8 @@ notifications and the Dock, which cover every machine. This Mac needs no setup a
 
 3. On Linux with systemd, run `loginctl enable-linger` on the machine once.
    Otherwise systemd can end your processes when you log out
-   (`KillUserProcesses=yes`), and agents working there stop with them.
+   (`KillUserProcesses=yes`), and agents working there stop with them. If it is
+   refused, run `sudo loginctl enable-linger $USER`.
 
 **Add it in the app:** Settings → Machines → **Add machine**. Enter the SSH host
 (what you type after `ssh`), optionally a name, and the path of `ais` there if it
@@ -827,9 +828,9 @@ drops or the app quits; open the machine again to see where it is and answer
 what waits for you. Images you attach are sent over the connection. Type `@` to
 mention a file there. Scheduled tasks you add for a machine run there, on its clock.
 Its daemon keeps running while a task, or a usage window setting, is turned on; it stops after 10 idle
-minutes only when none is on, no agent works and no window is connected. It
-does not start by itself after the machine restarts, so after a restart tasks
-wait until the app connects again. Notifications name their conversation's machine: clicking one
+minutes only when none is on, no agent works and no window is connected. After
+the machine restarts, tasks wait until the app connects again, unless **Start ais
+when this machine starts** is on (see below). Notifications name their conversation's machine: clicking one
 shows that machine.
 
 Runs use `tmux` on the machine; **Copy terminal command** copies an
@@ -837,6 +838,17 @@ Runs use `tmux` on the machine; **Copy terminal command** copies an
 Terminals read their output by cursor over the connection, so a terminal picks
 up where it was after a reconnect; on a slow link, typing echoes after a round
 trip.
+
+**Starting with the machine.** Settings → Machines → **Start ais when this machine
+starts** has systemd start that machine's `ais daemon` at boot, so scheduled tasks
+and usage window messages run after a restart or a power cut without this app. It
+needs Linux with systemd, and lingering (step 3 above); the setting shows whether
+it is on and says when lingering is off. It keeps the `PATH` ais has when the app
+connects, so agents are found as before, and follows updates of ais. API keys and
+other variables that can hold secrets are not copied; the setting names them and
+the file to add them to. Turning it off leaves the running daemon and its agents
+alone. The command there is `ais daemon install`; see
+[the daemon](USAGE.md#the-daemon-for-the-desktop-app-on-another-machine).
 
 **Questions ssh asks.** When you choose a machine, ssh may ask whether to trust
 a host key it has not seen, or for your key's passphrase. The app shows the
@@ -1033,7 +1045,11 @@ from `~/.ssh/known_hosts` and use a key with a passphrase, then choose the
 machine and answer both questions; sleep the Mac while a machine is shown and
 see the banner, then the app reconnect on wake; and let a conversation on the
 machine wait for you while This Mac is shown, and see the notification and Dock
-count. The automated stand-ins are the `OverSSH` tests and the reconnect,
+count. For starting with the machine: turn it on in Settings → Machines, add a
+scheduled task due a few minutes later, quit the app and restart the machine;
+after the task's time, `ais daemon status` there shows a daemon started at boot,
+and the app shows the task's conversation. Update ais from the app and check that
+status names the new version, then turn the setting off. The automated stand-ins are the `OverSSH` tests and the reconnect,
 askpass and install tests in `internal/remote`, which run fake agents, a fake
 `tmux` and real Git through a fake `ssh`, and the reconnect and prompt tests in
 `desktop`.

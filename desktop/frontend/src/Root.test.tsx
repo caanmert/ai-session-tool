@@ -115,6 +115,8 @@ beforeEach(() => {
     AnswerPrompt: vi.fn().mockResolvedValue(undefined),
     MachineStatus: vi.fn().mockResolvedValue({ machine: "m-home", state: "" }),
     InstallAIS: vi.fn().mockResolvedValue(info),
+    MachineBoot: vi.fn(),
+    SetMachineBoot: vi.fn(),
     ConnectMachine: vi.fn().mockResolvedValue(info),
     SetAttention: vi.fn().mockResolvedValue(undefined),
     SetAppearance: vi.fn().mockResolvedValue(undefined),

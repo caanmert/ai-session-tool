@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import Icon from "../Icon";
+import StartAtBoot from "./StartAtBoot";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import {
   api,
@@ -256,7 +257,7 @@ export default function MachinesSection({
           <p className="setting-note">No other machines yet.</p>
         )}
         {machines && machines.length > 0 && (
-          <ul className="prompt-list">
+          <ul className="prompt-list machine-list">
             {machines.map((m) =>
               editing?.id === m.id ? (
                 <li key={m.id}>{form}</li>
@@ -302,6 +303,12 @@ export default function MachinesSection({
                   >
                     Remove
                   </button>
+                  {/* Read again once ais was installed or the machine's
+                      settings changed. */}
+                  <StartAtBoot
+                    key={`${m.alias} ${m.ais} ${installed?.machine === m.id && installed.text}`}
+                    machine={m}
+                  />
                 </li>
               ),
             )}
@@ -328,7 +335,9 @@ export default function MachinesSection({
         </li>
         <li>
           On Linux, run <code>loginctl enable-linger</code> there once, so its
-          agents keep working after you log out.
+          agents keep working after you log out. For scheduled tasks to run
+          after a restart too, turn on{" "}
+          <strong>Start ais when this machine starts</strong>.
         </li>
       </ol>
       {removing && (

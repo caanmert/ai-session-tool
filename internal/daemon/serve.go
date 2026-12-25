@@ -20,6 +20,8 @@ type ServeOptions struct {
 	Dir string
 	// Executable is the ais to start a daemon with.
 	Executable string
+	// Version is that ais's version.
+	Version string
 	// Stdin and Stdout are the client's connection, such as an SSH channel.
 	Stdin  io.Reader
 	Stdout io.Writer
@@ -34,6 +36,10 @@ type ServeOptions struct {
 // is still running agents it is left alone, and the client's first request
 // is answered with an error that says so, as is any other failure to
 // connect, so the client can show why.
+//
+// When the daemon starts at boot, it starts with this ais from now on, and an
+// idle daemon of another version is replaced too: it would otherwise run
+// until the machine restarts.
 func Serve(ctx context.Context, opts ServeOptions) error {
 	if opts.Ready <= 0 {
 		opts.Ready = 15 * time.Second
@@ -56,15 +62,17 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 // protocol, starting or replacing one as needed.
 func connectDaemon(ctx context.Context, opts ServeOptions) (net.Conn, error) {
 	socket := SocketPath(opts.Dir)
+	atBoot := bootOn(opts.Dir)
+	if atBoot {
+		// The boot service keeps its previous ais if this fails.
+		_ = linkBoot(opts.Dir, stableExecutable(opts.Executable))
+	}
 	status, err := probe(ctx, socket)
 	if err != nil {
 		if err := prepareDir(opts.Dir); err != nil {
 			return nil, err
 		}
-		if err := start(ctx, opts.Dir, opts.Executable); err != nil {
-			return nil, err
-		}
-		if status, err = waitReady(ctx, socket, opts.Ready); err != nil {
+		if status, err = startAndWait(ctx, opts); err != nil {
 			return nil, err
 		}
 	}
@@ -78,20 +86,37 @@ func connectDaemon(ctx context.Context, opts ServeOptions) (net.Conn, error) {
 		if err := stopDaemon(ctx, socket, false); err != nil {
 			return nil, fmt.Errorf("stop the previous daemon: %w", err)
 		}
-		if err := waitGone(ctx, socket, opts.Ready); err != nil {
-			return nil, err
-		}
-		if err := start(ctx, opts.Dir, opts.Executable); err != nil {
-			return nil, err
-		}
-		if status, err = waitReady(ctx, socket, opts.Ready); err != nil {
+		if status, err = replace(ctx, opts); err != nil {
 			return nil, err
 		}
 		if status.ProtocolVersion != ProtocolVersion {
 			return nil, fmt.Errorf("the daemon that started speaks protocol %d, not %d", status.ProtocolVersion, ProtocolVersion)
 		}
+	} else if atBoot && status.Version != opts.Version && status.Running == 0 && status.Clients <= 1 {
+		// The probe is that one client. A daemon that refuses to stop, as when
+		// an agent just started, is used as it is.
+		if stopDaemon(ctx, socket, false) == nil {
+			if _, err := replace(ctx, opts); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+}
+
+// replace starts a daemon once the one that was asked to stop is gone.
+func replace(ctx context.Context, opts ServeOptions) (Status, error) {
+	if err := waitGone(ctx, SocketPath(opts.Dir), opts.Ready); err != nil {
+		return Status{}, err
+	}
+	return startAndWait(ctx, opts)
+}
+
+func startAndWait(ctx context.Context, opts ServeOptions) (Status, error) {
+	if err := start(ctx, opts.Dir, opts.Executable); err != nil {
+		return Status{}, err
+	}
+	return waitReady(ctx, SocketPath(opts.Dir), opts.Ready)
 }
 
 // probe asks the daemon on socket for its status on a connection of its own.

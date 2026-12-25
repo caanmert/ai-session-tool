@@ -255,6 +255,8 @@ beforeEach(() => {
     ReconnectMachines: vi.fn(),
     AnswerPrompt: vi.fn(),
     InstallAIS: vi.fn(),
+    MachineBoot: vi.fn(),
+    SetMachineBoot: vi.fn(),
   };
   window.go = fakeDesktop({ main: { App: backend } });
 });

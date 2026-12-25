@@ -109,6 +109,22 @@ func TestConnectionFailuresReachTheWindow(t *testing.T) {
 	}
 }
 
+func TestStartingAMachineAtBoot(t *testing.T) {
+	a, _, home := managedApp(t, `case "$*" in *"daemon install --json"*) on=true ;; *) on=false ;; esac; echo "{\"boot\":{\"supported\":true,\"on\":$on}}"`)
+	if boot, err := a.MachineBoot(home.ID); err != nil || !boot.Supported || boot.On {
+		t.Fatalf("read: %+v %v", boot, err)
+	}
+	if boot, err := a.SetMachineBoot(home.ID, true); err != nil || !boot.On {
+		t.Fatalf("on: %+v %v", boot, err)
+	}
+	if boot, err := a.SetMachineBoot(home.ID, false); err != nil || boot.On {
+		t.Fatalf("off: %+v %v", boot, err)
+	}
+	if _, err := a.MachineBoot("m-gone"); err == nil {
+		t.Fatal("a removed machine was asked")
+	}
+}
+
 func TestAppVersionMatchesWailsConfig(t *testing.T) {
 	raw, err := os.ReadFile("wails.json")
 	if err != nil {

@@ -501,6 +501,40 @@
 .machine-test.testing {
   color: var(--muted);
 }
+/* The name and three buttons on one line; what was installed and starting at
+   boot get rows of their own below. */
+.machine-list li {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+.machine-list li > .machine-test {
+  grid-column: 1 / -1;
+  order: 1;
+}
+.machine-list li > .machine-boot {
+  grid-column: 1 / -1;
+  order: 2;
+  gap: 6px;
+  justify-items: start;
+}
+.machine-boot .setting-check {
+  width: 100%;
+  font-size: var(--text-sm);
+}
+.prompt-list .machine-boot span {
+  color: inherit;
+  white-space: normal;
+}
+.machine-boot p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.machine-boot-error {
+  white-space: pre-wrap;
+}
+.machine-boot code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
 .setting-subheading {
   margin: 20px 0 4px;
   font-size: var(--text-base);

@@ -18,6 +18,9 @@ import (
 // to use systemd when the user's systemd instance is reachable.
 const LaunchEnv = "AIS_DAEMON_LAUNCH"
 
+// goos is this system; replaced in tests.
+var goos = runtime.GOOS
+
 // start launches `executable daemon` so that it outlives the caller, which
 // is usually an SSH session.
 func start(ctx context.Context, dir, executable string) error {
@@ -30,6 +33,11 @@ func start(ctx context.Context, dir, executable string) error {
 	}
 	switch mode {
 	case "systemd":
+		if bootOn(dir) && startBoot(ctx, dir) == nil {
+			return nil
+		}
+		// Also when the boot service does not start, so a broken one never
+		// keeps the app out.
 		return startSystemd(ctx, dir, executable)
 	case "process":
 		return startProcess(executable)
@@ -40,7 +48,7 @@ func start(ctx context.Context, dir, executable string) error {
 // systemdAvailable reports whether this user's systemd instance answers.
 // Lingering users and SSH logins normally have one on systemd systems.
 func systemdAvailable(ctx context.Context) bool {
-	if runtime.GOOS != "linux" {
+	if goos != "linux" {
 		return false
 	}
 	if _, err := exec.LookPath("systemd-run"); err != nil {
@@ -54,7 +62,8 @@ func systemdAvailable(ctx context.Context) bool {
 // startSystemd runs the daemon as a transient user service, outside the
 // SSH session, so logind does not end it at logout when KillUserProcesses is
 // set. The service gets the caller's environment by name, so values are not
-// put on a command line.
+// put on a command line. When the daemon stops, parallel runs go on in the
+// tmux server it may have started; see bootUnit.
 func startSystemd(ctx context.Context, dir, executable string) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -66,7 +75,7 @@ func startSystemd(ctx context.Context, dir, executable string) error {
 }
 
 func systemdArgs(dir, executable string, environ []string) []string {
-	args := []string{"--user", "--collect", "--quiet", "--unit=" + unitName(dir)}
+	args := []string{"--user", "--collect", "--quiet", "--property=KillMode=process", "--unit=" + unitName(dir)}
 	for _, name := range passedEnv(environ) {
 		args = append(args, "--setenv="+name)
 	}
