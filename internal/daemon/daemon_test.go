@@ -332,6 +332,8 @@ func TestUsageWindowSettingKeepsTheDaemonRunning(t *testing.T) {
 
 func TestBacklogKeepsTheDaemonRunning(t *testing.T) {
 	r := runDaemon(t, 50*time.Millisecond)
+	// A connected client keeps it running until a job waits.
+	client := connect(t, r.dir, nil)
 	repo := t.TempDir()
 	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=ais", "-c", "user.email=ais@example.invalid", "commit", "-q", "--allow-empty", "-m", "first"}} {
 		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
@@ -346,6 +348,7 @@ func TestBacklogKeepsTheDaemonRunning(t *testing.T) {
 	if err := r.ws.SetBacklogRule(rule); err != nil {
 		t.Fatal(err)
 	}
+	_ = client.Close()
 	time.Sleep(300 * time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
