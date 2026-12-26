@@ -5,8 +5,8 @@ import { api, errorText, toolLabel, type SpendingLimits } from "../api";
 export const SPENDING_STOPS = [0, 50, 75, 90, 95];
 
 /**
- * Stops for the turns ais starts on its own: scheduled tasks and the waiting
- * parts of a parallel run are held when an agent reports a plan limit used
+ * Stops for the turns ais starts on its own: scheduled tasks, failed checks
+ * sent back and the waiting parts of a parallel run are held when an agent reports a plan limit used
  * up to its stop. They rest on the usage each agent reports; what you start
  * yourself is never held.
  */
@@ -44,11 +44,11 @@ export default function SpendingSection() {
     <section aria-labelledby="settings-spending">
       <h2 id="settings-spending">Spending limits</h2>
       <p className="setting-note">
-        ais holds the turns it would start on its own, scheduled tasks and the
-        waiting parts of a parallel run, when an agent reports that any plan
-        limit, session or week, is used up to its stop. What you start yourself
-        is never held. If an agent can&apos;t report its usage, as with an API
-        key, nothing is held.
+        ais holds the turns it would start on its own, scheduled tasks, failed
+        checks sent back and the waiting parts of a parallel run, when an agent
+        reports that any plan limit, session or week, is used up to its stop.
+        What you start yourself is never held. If an agent can&apos;t report its
+        usage, as with an API key, nothing is held.
       </p>
       <div className="setting-group spending-stops">
         {(["claude", "codex"] as const).map((tool) => (

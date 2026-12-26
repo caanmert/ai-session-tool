@@ -253,7 +253,9 @@ export default function ChatWorkspace({
   function recall(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return false;
     const sent = state.messages
-      .filter((m) => m.role === "user" && m.kind === "text" && m.text)
+      .filter(
+        (m) => m.role === "user" && m.kind === "text" && m.text && !m.auto,
+      )
       .map((m) => m.text)
       .reverse();
     const stepping = recalled >= 0 && prompt === sent[recalled];

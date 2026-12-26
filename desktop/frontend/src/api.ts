@@ -206,6 +206,8 @@ export type ChatMessage = {
   text: string;
   name?: string;
   status?: string;
+  /** ais sent this on its own, such as a failed check. */
+  auto?: boolean;
 };
 export type ChatQuestion = {
   id: string;
@@ -464,14 +466,31 @@ export type Pipeline = {
   parts?: PlanPart[];
   run?: string;
 };
-/** A saved prompt an agent is sent at a set time while ais is open. */
+/**
+ * What agents and ais may do in a project without asking: run exactly these
+ * commands, and get a failed check back at most `tries` times in a row.
+ */
+export type ProjectAutonomy = {
+  project: string;
+  commands: string[];
+  check?: string;
+  tries?: number;
+};
+/** Something an agent is asked at a set time while ais is open. */
 export type Schedule = {
   id: string;
   name: string;
   project: string;
   tool: ToolName;
+  /**
+   * "" sends the prompt; "split" asks for its parts, which wait for approval;
+   * "parts" runs `tasks` in parallel, each in a copy, within `limits`.
+   */
+  kind?: "" | "split" | "parts";
   prompt: string;
-  /** "plan", or "" for the agent's default mode. */
+  tasks?: string[];
+  limits?: RunLimits;
+  /** "plan", or "" for the agent's default mode; parts may use acceptEdits. */
   mode: string;
   /** daily, weekdays, or one weekday: mon … sun. */
   days: string;
@@ -888,6 +907,10 @@ export interface Backend {
   /** Stops for the turns ais starts on its own. */
   SpendingLimits(): Promise<SpendingLimits>;
   SetSpendingLimits(limits: SpendingLimits): Promise<void>;
+  /** The projects where agents or ais may act without asking. */
+  Autonomy(): Promise<ProjectAutonomy[]>;
+  /** Saves what a project allows; allowing nothing removes it. */
+  SetAutonomy(setting: ProjectAutonomy): Promise<void>;
   /** Each agent's setting for starting a usage window before work. */
   UsageWarmup(): Promise<UsageWarmup>;
   SaveUsageWarmup(tool: ToolName, change: WarmupAgent): Promise<WarmupAgent>;
@@ -1330,6 +1353,8 @@ export const api: Backend = {
     call("StartParallelRun", [project, tool, run, tasks, limits]),
   SpendingLimits: async () => call("SpendingLimits", []),
   SetSpendingLimits: async (limits) => call("SetSpendingLimits", [limits]),
+  Autonomy: async () => call("Autonomy", []),
+  SetAutonomy: async (setting) => call("SetAutonomy", [setting]),
   UsageWarmup: async () => call("UsageWarmup", []),
   SaveUsageWarmup: async (tool, change) =>
     call("SaveUsageWarmup", [tool, change]),

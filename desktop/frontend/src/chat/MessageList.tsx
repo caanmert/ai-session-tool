@@ -328,7 +328,11 @@ const TextMessage = memo(function TextMessage({
       <div className="chat-message-body">
         <div className="chat-message-author">
           {user ? (
-            <span className="sr-only">You</span>
+            message.auto ? (
+              "Sent by ais"
+            ) : (
+              <span className="sr-only">You</span>
+            )
           ) : system ? (
             "ais"
           ) : (

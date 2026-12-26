@@ -349,6 +349,22 @@
 .schedule-list .schedule-miss {
   color: var(--warning-text);
 }
+.schedule-form .new-run-tasks,
+.schedule-form .new-run-limits {
+  margin-bottom: 0;
+}
+.schedule-form .new-run-task textarea {
+  min-height: 56px;
+}
+.autonomy-commands {
+  max-height: 200px;
+  margin: 0 0 12px;
+  padding-left: 18px;
+  overflow: auto;
+}
+.autonomy-commands code {
+  overflow-wrap: anywhere;
+}
 .schedule-switch {
   display: flex;
   padding-top: 2px;

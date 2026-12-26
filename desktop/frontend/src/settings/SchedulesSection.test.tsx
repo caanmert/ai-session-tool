@@ -222,3 +222,78 @@ test("on another machine, a task's project is chosen from its folders", async ()
     showMachine(LOCAL, "This Mac", null);
   }
 });
+
+test("schedules a parallel run with its tasks and limits", async () => {
+  const both = [
+    { name: "codex", available: true },
+    { name: "claude", available: true },
+  ] as never;
+  render(<SchedulesSection tools={both} projects={projects} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "New task" }),
+  );
+  await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Night");
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: "What it does" }),
+    "parts",
+  );
+  const save = screen.getByRole("button", { name: "Save task" });
+  expect(save).toBeDisabled();
+  await userEvent.type(screen.getByRole("textbox", { name: "Task 1" }), "Lint");
+  // Nobody watches a scheduled run, so its limits can't be lifted here.
+  const time = screen.getByRole("combobox", { name: "Time per part" });
+  expect(within(time).queryByRole("option", { name: "No limit" })).toBeNull();
+  // Auto-edit is Claude Code's, and goes when the agent changes.
+  const mode = screen.getByRole("combobox", { name: "Mode" });
+  const agent = screen.getByRole("combobox", { name: "Agent" });
+  expect(within(mode).queryByRole("option", { name: /^Plan/ })).toBeNull();
+  await userEvent.selectOptions(agent, "claude");
+  await userEvent.selectOptions(mode, "acceptEdits");
+  await userEvent.selectOptions(agent, "codex");
+  expect(mode).toHaveValue("");
+  await userEvent.click(save);
+  await waitFor(() =>
+    expect(backend.SaveSchedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "parts",
+        mode: "",
+        tasks: ["Lint", ""],
+        limits: { agents: 0, minutes: 30, turns: 3 },
+      }),
+    ),
+  );
+  expect(
+    await screen.findByText(
+      "Weekdays at 18:00 · 1 part in parallel · Codex · shop · Default",
+    ),
+  ).toBeVisible();
+  await userEvent.click(
+    screen.getByRole("switch", { name: "Run Night on schedule" }),
+  );
+  expect(
+    screen.getByRole("dialog", { name: /Turn on “Night”/ }),
+  ).toHaveTextContent("for at most 30 minutes and 3 turns each");
+});
+
+test("schedules a split that waits for approval", async () => {
+  render(<SchedulesSection tools={tools} projects={projects} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "New task" }),
+  );
+  await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Week");
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: "What it does" }),
+    "split",
+  );
+  await userEvent.type(
+    screen.getByRole("textbox", { name: "Task to split" }),
+    "Move the forms",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Save task" }));
+  await userEvent.click(
+    await screen.findByRole("switch", { name: "Run Week on schedule" }),
+  );
+  expect(
+    screen.getByRole("dialog", { name: /Turn on “Week”/ }),
+  ).toHaveTextContent("The parts wait for you to edit and start them");
+});

@@ -495,10 +495,12 @@ export default function App({
         setChats((items) =>
           items.some((item) => item.id === chat.id) ? items : [...items, chat],
         );
-        if (!document.hasFocus())
+        // A scheduled run opens a conversation per part; one banner is enough.
+        const first = !chat.limits || chat.limits.part === 1;
+        if (!document.hasFocus() && first)
           for (const notice of wantedNotices([
             {
-              title: chat.title,
+              title: chat.limits ? chat.schedule || chat.title : chat.title,
               body: `Scheduled task started with ${toolLabel(chat.tool)}`,
               chatId: chat.id,
               needsYou: false,
