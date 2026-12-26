@@ -483,8 +483,9 @@ or committed and pushed are lost.
      step. Every message stays in ais; only the agent's context shrinks, and
      the ring is blank until the agent reports again.
    - **Continue in a new conversation**: opens a new conversation with the same
-     agent, its message box holding a summary like **Continue with…**. Nothing
-     is sent. The two link to each other under the title.
+     agent and permission mode, its message box holding a summary like
+     **Continue with…**. Nothing is sent. The two link to each other under the
+     title.
 
    The note is hidden while the agent works. Dismissing it hides it until the
    context passes 95%.

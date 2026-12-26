@@ -102,3 +102,38 @@ func TestHandOff(t *testing.T) {
 		t.Fatalf("busy: %v", err)
 	}
 }
+
+func TestHandOffPermissionMode(t *testing.T) {
+	m := newChats(t.TempDir())
+	t.Cleanup(m.close)
+	state := createChat(t, m, newGitRepo(t).dir, "claude", "")
+	c, _ := m.get(state.ID)
+	c.mu.Lock()
+	c.state.Messages = []ChatMessage{{ID: "u", Role: "user", Kind: "text", Text: "Fix a.txt"}}
+	c.state.Mode, c.state.PlanFrom, c.state.ModeNotice = modePlan, modeAutoEdit, "an old notice"
+	c.mu.Unlock()
+	for _, test := range []struct{ tool, mode, planFrom string }{
+		{"claude", modePlan, modeAutoEdit},
+		{"codex", modeDefault, modeDefault},
+	} {
+		out, err := m.handOff(context.Background(), state.ID, test.tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The mode shown at once and the mode after a restart are the same.
+		again := newChats(m.dataDir)
+		t.Cleanup(again.close)
+		if err := again.load(); err != nil {
+			t.Fatal(err)
+		}
+		saved, err := again.get(out.Chat.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, got := range []ChatState{out.Chat, saved.state} {
+			if got.Mode != test.mode || got.PlanFrom != test.planFrom || got.ModeNotice != "" {
+				t.Errorf("%s: mode %q, after plan %q, notice %q", test.tool, got.Mode, got.PlanFrom, got.ModeNotice)
+			}
+		}
+	}
+}
