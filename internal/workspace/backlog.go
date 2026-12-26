@@ -601,7 +601,7 @@ func (m *chatManager) startBacklogJob(ctx context.Context, job BacklogJob, rule 
 	c.mu.Unlock()
 	if err := m.send(state.ID, job.Prompt+unattendedNote); err != nil {
 		if undo := m.removeCopy(context.WithoutCancel(ctx), state.ID, true); undo != nil {
-			err = fmt.Errorf("%w (its copy could not be removed: %v)", err, undo)
+			err = fmt.Errorf("%w (its copy could not be removed: %w)", err, undo)
 		}
 		return ChatState{}, err
 	}
