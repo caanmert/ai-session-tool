@@ -86,7 +86,7 @@ func newDaemonStatusCmd(app *App) *cobra.Command {
 				fmt.Fprintln(app.Out, "Not running.")
 			} else {
 				fmt.Fprintf(app.Out, "Running: ais %s, protocol %d, process %d.\n", status.Version, status.ProtocolVersion, status.PID)
-				fmt.Fprintf(app.Out, "Clients: %d. Agents working: %d. Scheduled tasks on: %d. Usage window settings on: %d.\n", status.Clients-1, status.Running, status.Schedules, status.Warmups)
+				fmt.Fprintf(app.Out, "Clients: %d. Agents working: %d. Scheduled tasks on: %d. Usage window settings on: %d. Backlog jobs waiting: %d.\n", status.Clients-1, status.Running, status.Schedules, status.Warmups, status.Backlog)
 				fmt.Fprintf(app.Out, "Log: %s\n", daemon.LogPath(dir))
 			}
 			printBoot(app, report.Boot)

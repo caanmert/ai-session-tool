@@ -40,6 +40,9 @@ type Workspace struct {
 	// warmup starts a usage window before work; see warmup.go.
 	warmup      *warmup
 	warmupError error
+	// backlog spends leftover weekly usage; see backlog.go.
+	backlog      *backlog
+	backlogError error
 	// emit sends an event to whoever shows the workspace; replaced in tests.
 	emit func(name string, data any)
 }
@@ -93,6 +96,10 @@ func New(options Options) *Workspace {
 	a.warmupError = a.warmup.load()
 	if a.chatError == nil && a.warmupError == nil {
 		go a.warmup.loop(scheduleCtx)
+	}
+	a.openBacklog(dataDir)
+	if a.chatError == nil && a.backlogError == nil {
+		go a.backlog.loop(scheduleCtx)
 	}
 	return a
 }

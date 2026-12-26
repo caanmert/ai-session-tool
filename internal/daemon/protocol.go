@@ -85,6 +85,8 @@ type Status struct {
 	Schedules int `json:"schedules"`
 	// Warmups counts the agents set to start a usage window before work.
 	Warmups int `json:"warmups,omitempty"`
+	// Backlog counts the jobs waiting for leftover weekly usage.
+	Backlog int `json:"backlog,omitempty"`
 }
 
 // ShutdownParams asks a daemon to stop. Without Force it stops only when

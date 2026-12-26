@@ -562,3 +562,45 @@
 .machine-steps li + li {
   margin-top: 4px;
 }
+
+/* Leftover usage. */
+.backlog-rule {
+  margin-top: 12px;
+}
+.backlog-rule label > span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.backlog-hold {
+  display: flex;
+  margin-top: 12px;
+  align-items: baseline;
+  gap: 8px;
+}
+#settings-backlog ~ .settings-heading {
+  margin: 20px 0 8px;
+}
+#settings-backlog ~ .settings-heading h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.backlog-list li {
+  grid-template-columns: minmax(0, 1fr);
+}
+.prompt-list li > div.backlog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.prompt-list li > .backlog-run span {
+  display: block;
+  white-space: normal;
+}
+.prompt-list li > .backlog-run .backlog-reply {
+  margin-top: 4px;
+  color: var(--text);
+  white-space: pre-line;
+}

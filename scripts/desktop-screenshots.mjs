@@ -998,6 +998,87 @@ try {
             },
           ],
           SetAutonomy: async () => {},
+          Backlog: async () => ({
+            rule: {
+              enabled: true,
+              hours: 24,
+              below: 60,
+              stopAt: 80,
+              atOnce: 1,
+              perWeek: 3,
+              minutes: 30,
+            },
+            jobs: [
+              {
+                id: "b1",
+                name: "Review recent changes",
+                project: "/projects/checkout",
+                tool: "claude",
+                prompt: "Review the commits of the last seven days.",
+                mode: "plan",
+                weekly: true,
+              },
+              {
+                id: "b2",
+                name: "Add missing tests",
+                project: "/projects/checkout",
+                tool: "codex",
+                prompt: "Add tests for the most important code without any.",
+                mode: "",
+                weekly: false,
+                note: "Not started: this project has no commits yet",
+              },
+              {
+                id: "b3",
+                name: "Update the docs",
+                project: "/projects/checkout",
+                tool: "codex",
+                prompt: "Compare the docs with the code.",
+                mode: "",
+                weekly: false,
+                done: true,
+              },
+            ],
+            holds: [
+              {
+                tool: "claude",
+                at: new Date().toISOString(),
+                note: "Claude Code: Weekly · all models is 72% used; jobs start below 60%.",
+              },
+            ],
+            runs: [
+              {
+                job: "b3",
+                name: "Update the docs",
+                project: "/projects/checkout",
+                tool: "codex",
+                chat: "chat-1",
+                startedAt: new Date().toISOString(),
+                endedAt: new Date().toISOString(),
+                result: "finished",
+                files: 2,
+                declined: 1,
+                reply:
+                  "Corrected the setup steps and two renamed options in the README. The deploy page describes a script that no longer exists; I left it for you to decide.",
+              },
+              {
+                job: "b1",
+                name: "Review recent changes",
+                project: "/projects/checkout",
+                tool: "claude",
+                chat: "chat-2",
+                startedAt: new Date().toISOString(),
+                endedAt: new Date().toISOString(),
+                result: "stopped",
+                note: "Stopped after 30 minutes, the time limit you set for this part.",
+                files: 0,
+              },
+            ],
+          }),
+          SetBacklogRule: async () => {},
+          SaveBacklogJob: async (job) => job,
+          MoveBacklogJob: async () => {},
+          DeleteBacklogJob: async () => {},
           UsageWarmup: async () => ({
             claude: {
               enabled: true,
@@ -1335,6 +1416,44 @@ try {
   });
   await allow.getByRole("button", { name: "Cancel" }).click();
   await autonomy.getByRole("button", { name: "Cancel" }).click();
+  await resize(1360, 900);
+  // Leftover usage: the rule, the jobs and what ran, then a job's form.
+  await settingsPage("Leftover usage");
+  const backlog = page.getByRole("region", { name: "Leftover usage" });
+  await backlog.getByText("Corrected the setup steps").waitFor();
+  await page.screenshot({
+    path: join(tmpdir(), `ais-backlog${suffix}.png`),
+    fullPage: true,
+  });
+  await resize(960, 640);
+  const checkBacklog = async (what) => {
+    const contrast = await page.evaluate(contrastFailures);
+    if (contrast.length)
+      throw Error(`${what} contrast: ${JSON.stringify(contrast)}`);
+    if (
+      await page.evaluate(() =>
+        [".settings-page", ".backlog-list", ".prompt-form"].some((name) => {
+          const box = document.querySelector(name);
+          return box && box.scrollWidth > box.clientWidth + 1;
+        }),
+      )
+    )
+      throw Error(`${what} overflows at 960×640`);
+  };
+  await checkBacklog("Leftover usage");
+  await page.screenshot({
+    path: join(tmpdir(), `ais-backlog-small${suffix}.png`),
+  });
+  await backlog.getByRole("button", { name: "New job" }).click();
+  await backlog.getByLabel("Start from").selectOption("Add missing tests");
+  await backlog
+    .getByRole("button", { name: "Save job" })
+    .scrollIntoViewIfNeeded();
+  await checkBacklog("The job form");
+  await page.screenshot({
+    path: join(tmpdir(), `ais-backlog-form-small${suffix}.png`),
+  });
+  await backlog.getByRole("button", { name: "Cancel" }).click();
   await resize(1360, 900);
   // Scheduled tasks.
   await settingsPage("Scheduled tasks");

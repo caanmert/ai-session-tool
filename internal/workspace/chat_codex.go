@@ -106,6 +106,13 @@ func (m *chatManager) runCodex(ctx context.Context, c *chatSession, state ChatSt
 					if state.WebSearch != "" && state.Review == nil {
 						config["web_search"] = state.WebSearch
 					}
+					c.mu.Lock()
+					if c.unattended {
+						// Without the network a job can't publish its work,
+						// whatever the user's own Codex settings allow.
+						config["sandbox_workspace_write"] = map[string]any{"network_access": false}
+					}
+					c.mu.Unlock()
 					if len(config) > 0 {
 						params["config"] = config
 					}

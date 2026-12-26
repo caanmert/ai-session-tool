@@ -427,6 +427,29 @@ through your session, so one sitting gets close to two windows. For each agent:
 - **Send now** sends the message at once, whether or not a window is running.
 - The setting is kept in `desktop-warmup.json` in the ais data folder.
 
+**Leftover usage**, in Settings, spends weekly usage that would be lost at the
+reset on jobs you wrote in advance. It is off until you turn it on.
+- Add jobs in the order you want them: a project, an agent, a mode and a text.
+  **Start from** fills in one of a few low-risk ones. A job runs once, or once
+  before every weekly reset. **Run now** tries it at once.
+- Choose how long before the reset jobs may start, below what weekly use, and at
+  what use of any limit they stop, the 5-hour session included. You also choose
+  how many work at once and per week, and how long one works. When nothing
+  starts, the page says why.
+- Each job works in its own copy of the project, as a part of a
+  [parallel run](#parallel-runs) named after the day. Review it, bring it back
+  or remove it from there. Nothing is committed, pushed or merged.
+- Nobody is there to answer, so what an agent asks for is declined and noted.
+  What the project allows under **Without asking** still runs. Once you write to
+  the job, requests wait for you again.
+- **What ran** lists each job with its result, the files it changed, the requests
+  declined and the agent's last words, and opens its conversation.
+- If an agent can't report its weekly limits, as with an API key, nothing
+  starts. Your spending limits hold jobs too.
+- It runs in the ais of the machine it is set on. A home server's daemon keeps
+  running while jobs wait. The list is kept in `desktop-backlog.json` in the ais
+  data folder. The reasons are in [the design note](design/leftover-usage.md).
+
 ## Compare two agents
 
 With both agents installed, choose **Both, compared** in New task and describe the

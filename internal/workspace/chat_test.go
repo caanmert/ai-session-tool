@@ -75,7 +75,7 @@ func TestAgentProcess(t *testing.T) {
 	}
 	// "work" changes a file in the project, as an agent's edit does.
 	work := func() {
-		if mode != "work" {
+		if mode != "work" && mode != "unattended" {
 			return
 		}
 		file, err := os.OpenFile("work.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
@@ -258,6 +258,12 @@ func TestAgentProcess(t *testing.T) {
 				require(number(response["id"]) == 98 && str(decision) == "accept", "wrong one-time approval reply")
 			}
 		}
+		if mode == "unattended" {
+			raw, set := object(object(params["config"])["sandbox_workspace_write"])["network_access"]
+			require(set && string(raw) == "false", "a job has no network")
+			emit(map[string]any{"id": 97, "method": "item/commandExecution/requestApproval", "params": map[string]any{"command": "git push", "availableDecisions": []string{"accept", "decline"}}})
+			require(str(object(read()["result"])["decision"]) == "decline", "nobody is there to approve")
+		}
 		if mode == "commands" {
 			// The first was approved in advance, the second was not.
 			for i, command := range []string{"/bin/zsh -lc 'npm test'", "/bin/zsh -lc 'npm test; npm publish'"} {
@@ -399,6 +405,12 @@ func TestAgentProcess(t *testing.T) {
 			} else {
 				require(str(response["behavior"]) == "allow" && len(updated) == 0, "one-time approval must not add rules")
 			}
+		}
+		if mode == "unattended" {
+			require(strings.Contains(cliArgs, "--disallowedTools Bash(git commit:*),Bash(git push:*)"), "a job can't commit or push")
+			emit(map[string]any{"type": "control_request", "request_id": "push", "request": map[string]any{"subtype": "can_use_tool", "tool_name": "Bash", "input": map[string]any{"command": "git push"}}})
+			response := object(object(read()["response"])["response"])
+			require(str(response["behavior"]) == "deny" && strings.Contains(str(response["message"]), "Nobody is there"), "nobody is there to approve")
 		}
 		if mode == "commands" {
 			for i, command := range []string{"npm test", "npm test; npm publish"} {

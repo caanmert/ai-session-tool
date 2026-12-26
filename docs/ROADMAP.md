@@ -67,6 +67,11 @@ the same review, bring-back and removal controls and the same words. Orchestrati
 - [#165](https://github.com/caanmert/ai-session-tool/issues/165): one list of work
   copies with their size and state, and safe removal.
 
+Jobs that spend leftover weekly usage
+([#247](https://github.com/caanmert/ai-session-tool/issues/247)) use the same
+work copies and limits; [the design note](design/leftover-usage.md) has the
+decisions.
+
 The section above describes the tmux-based runs page as built. New desktop work
 on parallel tasks follows this model instead.
 

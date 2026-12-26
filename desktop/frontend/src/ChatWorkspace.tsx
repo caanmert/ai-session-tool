@@ -689,6 +689,15 @@ export default function ChatWorkspace({
                   Scheduled
                 </span>
               )}
+              {state.backlog && (
+                <span
+                  className="chip outline"
+                  title={`A job from Settings, Leftover usage: “${state.backlog.name}”. Requests were declined while nobody was there; your next message changes that.`}
+                >
+                  <Icon name="clock" size={12} />
+                  Leftover usage
+                </span>
+              )}
               {state.copy && (
                 <span
                   className="chip copy"

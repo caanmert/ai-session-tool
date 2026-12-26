@@ -199,6 +199,12 @@ beforeEach(() => {
     StartWaitingParts: vi.fn(),
     SpendingLimits: vi.fn().mockResolvedValue({ claude: 0, codex: 0 }),
     SetSpendingLimits: vi.fn(),
+    Backlog: vi.fn(),
+    SetBacklogRule: vi.fn(),
+    SaveBacklogJob: vi.fn(),
+    MoveBacklogJob: vi.fn(),
+    DeleteBacklogJob: vi.fn(),
+    RunBacklogJob: vi.fn(),
     Autonomy: vi.fn().mockResolvedValue([]),
     SetAutonomy: vi.fn(),
     UsageWarmup: vi.fn().mockResolvedValue({

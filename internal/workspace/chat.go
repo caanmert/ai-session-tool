@@ -100,6 +100,8 @@ type ChatState struct {
 	Pipeline *PipelineLink `json:"pipeline,omitempty"`
 	// Schedule names the scheduled task that opened the conversation.
 	Schedule string `json:"schedule,omitempty"`
+	// Backlog names the backlog job that opened the conversation; see backlog.go.
+	Backlog *BacklogLink `json:"backlog,omitempty"`
 	// Copy is set when the conversation works in its own copy of the
 	// project; see chat_copy.go.
 	Copy *WorkCopy `json:"copy,omitempty"`
@@ -148,6 +150,8 @@ type approvalReply struct {
 	Answers map[string]string
 	// Option is the ID of the ApprovalOption chosen, or "" for a one-time answer.
 	Option string
+	// Unattended is set on a refusal because nobody was there.
+	Unattended bool
 }
 type pendingApproval struct {
 	View     ChatApproval
@@ -164,6 +168,7 @@ type chatSession struct {
 	dismissed  map[string]bool
 	changed    chan struct{} // closed on the next change; guarded by mu
 	usage      turnUsage     // the running turn's usage; guarded by mu
+	unattended bool          // nobody answers this turn's requests; guarded by mu
 	saveMu     sync.Mutex
 	reviewMu   sync.Mutex
 	settingsMu sync.Mutex
@@ -571,6 +576,9 @@ func (c *chatSession) sessionID(id string) {
 	c.change()
 	c.mu.Unlock()
 }
+
+var errAgentsBusy = errors.New("eight agents are already running; stop or finish one first")
+
 func (m *chatManager) send(id, text string) error { return m.sendWith(id, text, nil) }
 
 // sendWith starts a turn with a message and, optionally, attached images.
@@ -605,7 +613,7 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 	}
 	if running >= 8 {
 		m.mu.Unlock()
-		return errors.New("eight agents are already running; stop or finish one first")
+		return errAgentsBusy
 	}
 	c.mu.Lock()
 	if c.state.Review == nil && len(text) > 200000 {
@@ -726,6 +734,7 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 		cancel()
 		c.mu.Lock()
 		c.cancel = nil
+		c.unattended = false
 		var run *WorkCopy
 		if limited && c.state.Limits != nil {
 			c.state.Limits.Worked += time.Since(started).Milliseconds()
@@ -828,6 +837,9 @@ func (c *chatSession) nextTurn() ChatState {
 	return cloneState(c.state)
 }
 func (c *chatSession) ask(ctx context.Context, view ChatApproval) (approvalReply, error) {
+	if ctx.Err() == nil && c.declineUnattended(view) {
+		return approvalReply{Unattended: true}, nil
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	pending := &pendingApproval{View: view, Reply: make(chan approvalReply, 1), Cancel: cancel}

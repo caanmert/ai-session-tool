@@ -454,7 +454,7 @@ app is disconnected or the Mac sleeps.
 | --- | --- |
 | `ais serve --stdio` | Relays standard input and output to the daemon, starting it if needed; the app runs this over SSH |
 | `ais daemon` | Runs the daemon in the foreground; `--idle-timeout` (default `10m`, `0` never) stops it when nothing is left to do |
-| `ais daemon status` | Says whether it runs, its version and process, and how many clients, working agents, enabled scheduled tasks and usage window settings it has, and whether it starts with the machine; `--json` prints that as JSON |
+| `ais daemon status` | Says whether it runs, its version and process, and how many clients, working agents, enabled scheduled tasks, usage window settings and waiting backlog jobs it has, and whether it starts with the machine; `--json` prints that as JSON |
 | `ais daemon stop` | Stops it when no agent is working; `--force` stops working agents too |
 | `ais daemon install` | Starts it whenever the machine starts, on Linux with systemd; see below |
 | `ais daemon uninstall` | Turns that off again |

@@ -12,6 +12,7 @@ import SkillsSection from "./SkillsSection";
 import SavedPromptsSection from "./SavedPromptsSection";
 import WorkCopiesSection from "./WorkCopiesSection";
 import AutonomySection from "./AutonomySection";
+import BacklogSection from "./BacklogSection";
 import SchedulesSection from "./SchedulesSection";
 import SpendingSection from "./SpendingSection";
 import WarmupSection from "./WarmupSection";
@@ -259,6 +260,14 @@ export default function Settings({
           />
         )}
 
+        {on("backlog") && (
+          <BacklogSection
+            tools={tools}
+            projects={projects}
+            onOpenChat={onOpenChat}
+          />
+        )}
+
         {on("copies") && <WorkCopiesSection onOpenChat={onOpenChat} />}
 
         {on("machines") && <MachinesSection onChanged={onMachinesChanged} />}
@@ -303,6 +312,7 @@ export const SETTINGS_SECTIONS: [string, string][] = [
   ["skills", "Skills"],
   ["prompts", "Saved prompts"],
   ["schedules", "Scheduled tasks"],
+  ["backlog", "Leftover usage"],
   ["copies", "Work copies"],
   ["machines", "Machines"],
   ["shortcuts", "Keyboard shortcuts"],
@@ -319,6 +329,7 @@ const SECTION_NEEDS: Record<string, string> = {
   skills: "AgentSkills",
   prompts: "SavedPrompts",
   schedules: "Schedules",
+  backlog: "Backlog",
   copies: "WorkCopies",
 };
 
@@ -350,6 +361,7 @@ export const SETTINGS_PAGES: {
   { id: "skills", label: "Skills", sections: ["skills"] },
   { id: "prompts", label: "Saved prompts", sections: ["prompts"] },
   { id: "schedules", label: "Scheduled tasks", sections: ["schedules"] },
+  { id: "backlog", label: "Leftover usage", sections: ["backlog"] },
   { id: "copies", label: "Work copies", sections: ["copies"] },
   { id: "machines", label: "Machines", sections: ["machines"] },
   { id: "shortcuts", label: "Keyboard shortcuts", sections: ["shortcuts"] },
