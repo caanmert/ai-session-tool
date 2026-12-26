@@ -11,6 +11,7 @@ import Icon from "../Icon";
 import SkillsSection from "./SkillsSection";
 import SavedPromptsSection from "./SavedPromptsSection";
 import WorkCopiesSection from "./WorkCopiesSection";
+import AutonomySection from "./AutonomySection";
 import SchedulesSection from "./SchedulesSection";
 import SpendingSection from "./SpendingSection";
 import WarmupSection from "./WarmupSection";
@@ -238,6 +239,8 @@ export default function Settings({
           </p>
         </section>
 
+        {on("autonomy") && <AutonomySection projects={projects} />}
+
         {on("spending") && <SpendingSection />}
 
         {on("warmup") && <WarmupSection />}
@@ -294,6 +297,7 @@ export const SETTINGS_SECTIONS: [string, string][] = [
   ["notifications", "Notifications"],
   ["data", "Your data"],
   ["agents", "Agents"],
+  ["autonomy", "Without asking"],
   ["spending", "Spending limits"],
   ["warmup", "Start a usage window before work"],
   ["skills", "Skills"],
@@ -309,6 +313,7 @@ export const SETTINGS_SECTIONS: [string, string][] = [
  * shown for another machine only when that machine offers it.
  */
 const SECTION_NEEDS: Record<string, string> = {
+  autonomy: "Autonomy",
   spending: "SpendingLimits",
   warmup: "UsageWarmup",
   skills: "AgentSkills",
@@ -341,6 +346,7 @@ export const SETTINGS_PAGES: {
     label: "Agents",
     sections: ["agents", "spending", "warmup"],
   },
+  { id: "autonomy", label: "Without asking", sections: ["autonomy"] },
   { id: "skills", label: "Skills", sections: ["skills"] },
   { id: "prompts", label: "Saved prompts", sections: ["prompts"] },
   { id: "schedules", label: "Scheduled tasks", sections: ["schedules"] },

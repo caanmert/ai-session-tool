@@ -44,6 +44,7 @@ test("shows one page at a time, chosen from the side", async () => {
   ).toEqual([
     "General",
     "Agents",
+    "Without asking",
     "Skills",
     "Saved prompts",
     "Scheduled tasks",

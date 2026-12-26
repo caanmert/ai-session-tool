@@ -12,6 +12,7 @@ func TestHandOffPrompt(t *testing.T) {
 		{Role: "assistant", Kind: "tool", Name: "Bash", Text: "npm test"},
 		{Role: "assistant", Kind: "text", Text: "First reply"},
 		{Role: "user", Kind: "text", Text: "Now add tests"},
+		{Role: "user", Kind: "text", Text: "ais ran this project's check", Auto: true},
 		{Role: "assistant", Kind: "text", Text: "Added tests.\n\nAll pass."},
 	}}
 	changes := ChangeSummary{Available: true, Files: []ChangedFile{{Path: "src/retry.ts", Status: "A", Added: 24}, {Path: "logo.png", Status: "M", Binary: true}}}

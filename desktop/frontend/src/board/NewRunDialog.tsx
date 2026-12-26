@@ -10,18 +10,12 @@ import {
   type ToolName,
 } from "../api";
 import { Dialog } from "../chat/GitDialogs";
-import Icon from "../Icon";
-
-export const MAX_TASKS = 8;
-
-/**
- * The limits offered, with 0 for none. Three turns are the task and two
- * follow-ups, such as a failed check sent back.
- */
-export const DEFAULT_LIMITS: RunLimits = { agents: 0, minutes: 30, turns: 3 };
-const AGENTS = [0, 1, 2, 3, 4];
-const MINUTES = [10, 20, 30, 60, 120, 0];
-const TURNS = [1, 2, 3, 5, 10, 0];
+import {
+  DEFAULT_LIMITS,
+  LimitFields,
+  MAX_TASKS,
+  TaskFields,
+} from "./RunFields";
 
 /**
  * Starts a parallel run: one conversation per task, each in its own copy of
@@ -92,8 +86,6 @@ export default function NewRunDialog({
       setError(errorText(e));
     }
   }
-  const limit = (key: keyof RunLimits, value: string) =>
-    setLimits((all) => ({ ...all, [key]: Number(value) }));
 
   return (
     <Dialog
@@ -158,96 +150,8 @@ export default function NewRunDialog({
               </select>
             </label>
           </div>
-          <fieldset className="new-run-tasks" disabled={busy}>
-            <legend>Tasks</legend>
-            {tasks.map((task, index) => (
-              <div className="new-run-task" key={index}>
-                <textarea
-                  aria-label={`Task ${index + 1}`}
-                  value={task}
-                  rows={2}
-                  placeholder={
-                    index === 0
-                      ? "Add retries with backoff to the webhook sender"
-                      : "Another task, done in its own copy"
-                  }
-                  onChange={(e) =>
-                    setTasks((items) =>
-                      items.map((item, i) =>
-                        i === index ? e.target.value : item,
-                      ),
-                    )
-                  }
-                />
-                {tasks.length > 1 && (
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Remove task ${index + 1}`}
-                    onClick={() =>
-                      setTasks((items) => items.filter((_, i) => i !== index))
-                    }
-                  >
-                    <Icon name="close" size={14} />
-                  </button>
-                )}
-              </div>
-            ))}
-            {tasks.length < MAX_TASKS && (
-              <button
-                type="button"
-                className="button secondary"
-                onClick={() => setTasks((items) => [...items, ""])}
-              >
-                Add task
-              </button>
-            )}
-          </fieldset>
-          <fieldset className="new-run-limits" disabled={busy}>
-            <legend>Limits</legend>
-            <label>
-              <span>Agents at once</span>
-              <select
-                className="field"
-                value={limits.agents}
-                onChange={(e) => limit("agents", e.target.value)}
-              >
-                {AGENTS.map((n) => (
-                  <option key={n} value={n}>
-                    {n ? n : "All"}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Time per part</span>
-              <select
-                className="field"
-                value={limits.minutes}
-                onChange={(e) => limit("minutes", e.target.value)}
-              >
-                {MINUTES.map((n) => (
-                  <option key={n} value={n}>
-                    {!n ? "No limit" : n < 60 ? `${n} min` : `${n / 60} h`}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Turns per part</span>
-              <select
-                className="field"
-                value={limits.turns}
-                onChange={(e) => limit("turns", e.target.value)}
-              >
-                {TURNS.map((n) => (
-                  <option key={n} value={n}>
-                    {n ? n : "No limit"}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </fieldset>
+          <TaskFields tasks={tasks} onChange={setTasks} disabled={busy} />
+          <LimitFields limits={limits} onChange={setLimits} disabled={busy} />
           {!agents.length && <p className="git-note">No agent is installed.</p>}
           {error && <p role="alert">{error}</p>}
           <div className="confirm-actions">

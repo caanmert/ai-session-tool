@@ -138,3 +138,18 @@ test("each finished turn ends with how long it took", () => {
   );
   expect(screen.getByText("Updated.")).toBeVisible();
 });
+
+test("a message ais sent on its own says so", () => {
+  render(
+    <MessageList
+      tool="codex"
+      messages={[
+        text("u", "user", "Add retries"),
+        { ...text("c", "user", "The check failed"), auto: true },
+      ]}
+    />,
+  );
+  const sent = screen.getByText("The check failed").closest("article")!;
+  expect(within(sent).getByText("Sent by ais")).toBeVisible();
+  expect(screen.getAllByText("Sent by ais")).toHaveLength(1);
+});

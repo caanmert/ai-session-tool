@@ -989,6 +989,15 @@ try {
           SetSavedPrompts: async () => {},
           SpendingLimits: async () => ({ claude: 90, codex: 0 }),
           SetSpendingLimits: async () => {},
+          Autonomy: async () => [
+            {
+              project: "/projects/checkout",
+              commands: ["npm test", "npm run lint"],
+              check: "npm test",
+              tries: 3,
+            },
+          ],
+          SetAutonomy: async () => {},
           UsageWarmup: async () => ({
             claude: {
               enabled: true,
@@ -1289,6 +1298,44 @@ try {
   await page.screenshot({
     path: `${screenshots}/desktop-prompts${suffix}.png`,
   });
+  // What a project allows without asking: its form, then the confirmation.
+  await settingsPage("Without asking");
+  const autonomy = page.getByRole("region", { name: "Without asking" });
+  await autonomy.getByRole("button", { name: "Edit checkout" }).click();
+  await page.screenshot({
+    path: join(tmpdir(), `ais-autonomy${suffix}.png`),
+  });
+  await resize(960, 640);
+  const autonomyContrast = await page.evaluate(contrastFailures);
+  if (autonomyContrast.length)
+    throw Error(`Without asking contrast: ${JSON.stringify(autonomyContrast)}`);
+  if (
+    await page.evaluate(() =>
+      [".settings-page", ".prompt-form"].some((name) => {
+        const box = document.querySelector(name);
+        return box.scrollWidth > box.clientWidth + 1;
+      }),
+    )
+  )
+    throw Error("Without asking overflows at 960×640");
+  await autonomy.getByRole("button", { name: "Save…" }).click();
+  const allow = page.getByRole("dialog", { name: "Allow this in checkout?" });
+  await allow.waitFor();
+  const allowContrast = await page.evaluate(contrastFailures);
+  if (allowContrast.length)
+    throw Error(`Allow dialog contrast: ${JSON.stringify(allowContrast)}`);
+  if (
+    await allow.evaluate(
+      (dialog) => dialog.getBoundingClientRect().bottom > innerHeight + 1,
+    )
+  )
+    throw Error("The allow dialog is cut off at 960×640");
+  await page.screenshot({
+    path: join(tmpdir(), `ais-autonomy-confirm-small${suffix}.png`),
+  });
+  await allow.getByRole("button", { name: "Cancel" }).click();
+  await autonomy.getByRole("button", { name: "Cancel" }).click();
+  await resize(1360, 900);
   // Scheduled tasks.
   await settingsPage("Scheduled tasks");
   const schedules = page.getByRole("region", { name: "Scheduled tasks" });
@@ -1313,7 +1360,12 @@ try {
   await page.screenshot({
     path: `${screenshots}/desktop-schedule-form${suffix}.png`,
   });
+  // The form at its longest: a parallel run.
+  await schedules.getByLabel("What it does").selectOption("parts");
   await resize(960, 640);
+  const partsContrast = await page.evaluate(contrastFailures);
+  if (partsContrast.length)
+    throw Error(`Schedule parts contrast: ${JSON.stringify(partsContrast)}`);
   const formOverflow = await page.evaluate(() => {
     const form = document.querySelector(".schedule-form");
     const settings = document.querySelector(".settings-page");

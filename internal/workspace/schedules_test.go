@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -205,5 +206,107 @@ func TestScheduledConversation(t *testing.T) {
 	}
 	if m.chatBusy(state.ID) || m.chatBusy("missing") {
 		t.Fatal("busy check")
+	}
+}
+
+func TestScheduleKinds(t *testing.T) {
+	project := t.TempDir()
+	base := Schedule{Name: "Night", Project: project, Tool: "claude", Days: "daily", Time: "02:00"}
+	split := base
+	split.Kind, split.Prompt, split.Mode, split.Tasks = scheduleSplit, "Move the forms", modeDefault, []string{"left over"}
+	if err := checkSchedule(&split); err != nil || split.Mode != modePlan || split.Tasks != nil {
+		t.Fatalf("a split is planned: %+v %v", split, err)
+	}
+	parts := base
+	parts.Kind, parts.Prompt, parts.Mode = scheduleParts, "left over", modeAutoEdit
+	parts.Tasks, parts.Limits = []string{" First ", "", "Second"}, RunLimits{Agents: 1, Minutes: 30, Turns: 3}
+	if err := checkSchedule(&parts); err != nil || parts.Prompt != "" || len(parts.Tasks) != 2 || parts.Tasks[0] != "First" {
+		t.Fatalf("parts: %+v %v", parts, err)
+	}
+	for name, change := range map[string]func(*Schedule){
+		"kind":      func(s *Schedule) { s.Kind = "other" },
+		"no tasks":  func(s *Schedule) { s.Tasks = []string{" "} },
+		"no time":   func(s *Schedule) { s.Limits.Minutes = 0 },
+		"no turns":  func(s *Schedule) { s.Limits.Turns = 0 },
+		"auto":      func(s *Schedule) { s.Mode = modeAuto },
+		"plan":      func(s *Schedule) { s.Mode = modePlan },
+		"no edit":   func(s *Schedule) { s.Tool = "codex" },
+		"long part": func(s *Schedule) { s.Tasks = []string{strings.Repeat("x", promptTextLimit+1)} },
+	} {
+		task := parts
+		change(&task)
+		if err := checkSchedule(&task); err == nil {
+			t.Errorf("%s: a bad task was accepted", name)
+		}
+	}
+	// The kind survives saving, and a problem after the start is kept with it.
+	clock := &fakeClock{now: time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC)}
+	path := filepath.Join(t.TempDir(), "schedules.json")
+	s := newScheduler(path, clock.get)
+	s.run = func(Schedule) (string, error) { return "chat", errors.New("Created 1 of 2 parts.") }
+	saved, err := s.put(parts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chat, err := s.runNow(saved.ID); err != nil || chat != "chat" {
+		t.Fatalf("run: %q %v", chat, err)
+	}
+	again := newScheduler(path, clock.get)
+	if err := again.load(); err != nil {
+		t.Fatal(err)
+	}
+	if got := again.view()[0]; got.Kind != scheduleParts || len(got.Tasks) != 2 || got.Limits != parts.Limits || got.LastResult != "started" || got.LastNote != "Created 1 of 2 parts." {
+		t.Fatalf("saved: %+v", got)
+	}
+}
+
+func TestScheduledRunName(t *testing.T) {
+	at := time.Date(2026, 12, 1, 2, 5, 0, 0, time.UTC)
+	if got := scheduledRunName(" Night\nwork ", at); got != "Night work 1 Dec 02:05" {
+		t.Fatal(got)
+	}
+	long := scheduledRunName(strings.Repeat("ж", scheduleNameLimit), at)
+	if _, err := runName(long); err != nil || !strings.HasSuffix(long, " 1 Dec 02:05") {
+		t.Fatalf("%q: %v", long, err)
+	}
+}
+
+func TestScheduledOrchestration(t *testing.T) {
+	repo := newGitRepo(t)
+	// The planner answers in Plan mode and its parts wait for the user.
+	planner := fakeChats(t, "pipeline")
+	split, err := planner.runScheduledSplit(Schedule{Name: "Plan the week", Project: repo.dir, Tool: "codex", Kind: scheduleSplit, Prompt: "Move the forms"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if split.Schedule != "Plan the week" || split.Mode != modePlan || split.Pipeline == nil || !split.Pipeline.Split || split.Pipeline.Run != "" {
+		t.Fatalf("split: %+v", split)
+	}
+	waitChat(t, planner, split.ID, func(s ChatState) bool { return s.Status == "idle" })
+
+	m := fakeChats(t, "hold")
+	started, err := m.startRunAs(context.Background(), repo.dir, "codex", "Night 1 Dec 02:00", []string{"First", "Second"}, RunLimits{Agents: 1, Minutes: 5, Turns: 2}, modeDefault, "Night")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := started.Chats[0], started.Chats[1]
+	for _, part := range started.Chats {
+		if part.Schedule != "Night" || part.Copy == nil || part.Copy.Run != "Night 1 Dec 02:00" {
+			t.Fatalf("part: %+v", part)
+		}
+	}
+	// The task is still going while any of its parts works.
+	if !m.chatBusy(first.ID) || !m.chatBusy(second.ID) {
+		t.Fatal("the run is busy")
+	}
+	for _, id := range []string{first.ID, second.ID} {
+		waitChat(t, m, id, func(s ChatState) bool { return busyChat(s.Status) })
+		if err := m.stop(id); err != nil {
+			t.Fatal(err)
+		}
+		waitChat(t, m, id, func(s ChatState) bool { return s.Status == "stopped" })
+	}
+	if m.chatBusy(first.ID) {
+		t.Fatal("the run ended")
 	}
 }

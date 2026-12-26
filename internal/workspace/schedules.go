@@ -24,6 +24,18 @@ import (
 // so opening ais never starts a turn. Every task is created off and is turned
 // on explicitly. A run asks for approvals like any conversation; nothing is
 // approved for it.
+//
+// Besides sending a message, a task can have the agent split a larger task
+// into parts, which wait for the user to approve them, or start a parallel run
+// of parts the user wrote. A run works in copies of the project, within limits
+// on time and turns that a scheduled run must have, since nobody is watching.
+
+// The kinds of scheduled task.
+const (
+	scheduleMessage = ""      // sends Prompt in the project
+	scheduleSplit   = "split" // asks for Prompt's parts, in Plan mode
+	scheduleParts   = "parts" // runs Tasks in parallel, each in a copy
+)
 
 // Schedule is one scheduled task.
 type Schedule struct {
@@ -31,8 +43,15 @@ type Schedule struct {
 	Name    string `json:"name"`
 	Project string `json:"project"`
 	Tool    string `json:"tool"`
-	Prompt  string `json:"prompt"`
+	// Kind is what the task does: "" sends a message; see the kinds above.
+	Kind string `json:"kind,omitempty"`
+	// Prompt is the message, or the task to split.
+	Prompt string `json:"prompt"`
+	// Tasks are the parts of a parallel run, and Limits bound it.
+	Tasks  []string  `json:"tasks,omitempty"`
+	Limits RunLimits `json:"limits,omitzero"`
 	// Mode is the permission mode of each run: plan, or the agent's default.
+	// Parts work in copies, so they may also use Auto-edit.
 	Mode string `json:"mode"`
 	// Days is daily, weekdays, or one weekday: mon, tue … sun.
 	Days string `json:"days"`
@@ -111,19 +130,34 @@ func parseStamp(value string) time.Time {
 // checkSchedule validates a task and tidies its text.
 func checkSchedule(s *Schedule) error {
 	s.Name, s.Prompt = strings.TrimSpace(s.Name), strings.TrimSpace(s.Prompt)
+	if s.Kind == scheduleParts {
+		s.Prompt = ""
+	} else {
+		s.Tasks, s.Limits = nil, RunLimits{}
+	}
+	if s.Kind == scheduleSplit {
+		s.Mode = modePlan
+	}
 	switch {
+	case s.Kind != scheduleMessage && s.Kind != scheduleSplit && s.Kind != scheduleParts:
+		return errors.New("choose what the task does")
 	case s.Name == "":
 		return errors.New("give the task a name")
 	case utf8.RuneCountInString(s.Name) > scheduleNameLimit:
 		return fmt.Errorf("a task's name is limited to %d characters", scheduleNameLimit)
-	case s.Prompt == "":
+	case s.Prompt == "" && s.Kind != scheduleParts:
 		return errors.New("write the message the task sends")
 	case len(s.Prompt) > promptTextLimit:
 		return errors.New("a task's message is limited to 20,000 characters")
 	case s.Tool != "claude" && s.Tool != "codex":
 		return errors.New("choose Codex or Claude Code")
-	case s.Mode != modePlan && s.Mode != modeDefault:
+	case s.Kind != scheduleParts && s.Mode != modePlan && s.Mode != modeDefault:
 		return errors.New("a scheduled task runs in Plan mode or the agent's default mode")
+	}
+	if s.Kind == scheduleParts {
+		if err := checkParts(s); err != nil {
+			return err
+		}
 	}
 	if _, day := weekdays[s.Days]; !day && s.Days != "daily" && s.Days != "weekdays" {
 		return errors.New("choose every day, weekdays, or one day of the week")
@@ -139,6 +173,30 @@ func checkSchedule(s *Schedule) error {
 	return nil
 }
 
+// checkParts validates a scheduled parallel run.
+func checkParts(s *Schedule) error {
+	tasks, err := runTasks(s.Tasks)
+	if err != nil {
+		return err
+	}
+	s.Tasks = tasks
+	for _, task := range tasks {
+		if len(task) > promptTextLimit {
+			return errors.New("a part's task is limited to 20,000 characters")
+		}
+	}
+	if s.Mode == modePlan || s.Mode == modeAuto || !validMode(s.Tool, s.Mode) {
+		return errors.New("scheduled parts run in the agent's default mode or Auto-edit")
+	}
+	if err := checkLimits(s.Limits); err != nil {
+		return err
+	}
+	if s.Limits.Minutes == 0 || s.Limits.Turns == 0 {
+		return errors.New("a scheduled run needs a limit on each part's time and turns")
+	}
+	return nil
+}
+
 // scheduler keeps the tasks and starts them when due.
 type scheduler struct {
 	mu   sync.Mutex
@@ -147,7 +205,8 @@ type scheduler struct {
 	// started is when ais started; a time before it was missed.
 	started time.Time
 	now     func() time.Time
-	// run starts a task's conversation and returns its ID.
+	// run starts a task's conversation and returns its ID. An error that comes
+	// with an ID is a problem after it started.
 	run func(Schedule) (string, error)
 	// busy says whether a conversation is still working.
 	busy func(chat string) bool
@@ -251,7 +310,7 @@ func (s *scheduler) put(task Schedule) (Schedule, error) {
 		if len(s.list) >= scheduleLimit {
 			return Schedule{}, fmt.Errorf("keep at most %d scheduled tasks", scheduleLimit)
 		}
-		task = Schedule{ID: uuid.NewString(), Name: task.Name, Project: task.Project, Tool: task.Tool, Prompt: task.Prompt, Mode: task.Mode, Days: task.Days, Time: task.Time}
+		task = Schedule{ID: uuid.NewString(), Name: task.Name, Project: task.Project, Tool: task.Tool, Kind: task.Kind, Prompt: task.Prompt, Tasks: task.Tasks, Limits: task.Limits, Mode: task.Mode, Days: task.Days, Time: task.Time}
 		s.list = append(s.list, task)
 	} else {
 		old := s.list[i]
@@ -330,9 +389,13 @@ func (s *scheduler) start(task Schedule, at time.Time, due bool) (string, error)
 	chat, err := s.run(task)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err != nil {
+	switch {
+	case err != nil && chat != "":
+		s.record(task.ID, at, "started", err.Error(), chat)
+		err = nil
+	case err != nil:
 		s.record(task.ID, at, "skipped", "Not started: "+err.Error(), "")
-	} else {
+	default:
 		s.record(task.ID, at, "started", "", chat)
 	}
 	_ = s.save()
@@ -446,15 +509,61 @@ func (m *chatManager) runSchedule(task Schedule) (ChatState, error) {
 	return state, nil
 }
 
-// chatBusy says whether a conversation is still working.
+// scheduledRunName names one occurrence of a scheduled run, so each has its
+// own group on the board.
+func scheduledRunName(name string, at time.Time) string {
+	stamp := at.Format("2 Jan 15:04")
+	runes := []rune(strings.Join(strings.Fields(name), " "))
+	if room := 60 - len(stamp) - 1; len(runes) > room {
+		runes = runes[:room]
+	}
+	return strings.TrimSpace(string(runes)) + " " + stamp
+}
+
+// runScheduledSplit asks the planner for a task's parts. They wait for the
+// user, who edits and starts them as after New task.
+func (m *chatManager) runScheduledSplit(task Schedule) (ChatState, error) {
+	state, err := m.startPlan(task.Project, task.Prompt, task.Tool, true)
+	if err != nil {
+		return ChatState{}, err
+	}
+	c, err := m.get(state.ID)
+	if err != nil {
+		return ChatState{}, err
+	}
+	c.mu.Lock()
+	c.state.Schedule = task.Name
+	c.change()
+	state = cloneState(c.state)
+	c.mu.Unlock()
+	m.saveOrWarn(c)
+	return state, nil
+}
+
+// chatBusy says whether a conversation is still working, or any part of the
+// run it belongs to.
 func (m *chatManager) chatBusy(id string) bool {
 	c, err := m.get(id)
 	if err != nil {
 		return false
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	return busyChat(c.state.Status)
+	busy, work := busyChat(c.state.Status), c.state.Copy
+	c.mu.Unlock()
+	if busy || work == nil || work.Run == "" {
+		return busy
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, other := range m.items {
+		other.mu.Lock()
+		s := other.state
+		if s.Copy != nil && s.Copy.Project == work.Project && s.Copy.Run == work.Run && busyChat(s.Status) {
+			busy = true
+		}
+		other.mu.Unlock()
+	}
+	return busy
 }
 
 func (a *Workspace) schedulesReady() error {
@@ -505,14 +614,40 @@ func (a *Workspace) startSchedule(task Schedule) (string, error) {
 	if err := a.checkAgent(task.Tool, task.Project); err != nil {
 		return "", err
 	}
-	state, err := a.chats.runSchedule(task)
-	if err != nil {
-		return "", err
+	var chats []ChatState
+	problem := ""
+	switch task.Kind {
+	case scheduleParts:
+		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
+		defer cancel()
+		run := scheduledRunName(task.Name, a.schedules.now())
+		started, err := a.chats.startRunAs(ctx, task.Project, task.Tool, run, task.Tasks, task.Limits, task.Mode, task.Name)
+		if err != nil {
+			return "", err
+		}
+		chats, problem = started.Chats, started.Problem
+	case scheduleSplit:
+		state, err := a.chats.runScheduledSplit(task)
+		if err != nil {
+			return "", err
+		}
+		chats = []ChatState{state}
+	default:
+		state, err := a.chats.runSchedule(task)
+		if err != nil {
+			return "", err
+		}
+		chats = []ChatState{state}
 	}
 	if a.emit != nil {
-		a.emit("schedule:started", state)
+		for _, state := range chats {
+			a.emit("schedule:started", state)
+		}
 	}
-	return state.ID, nil
+	if problem != "" {
+		return chats[0].ID, errors.New(problem)
+	}
+	return chats[0].ID, nil
 }
 
 // RunSchedule runs a task now and returns the conversation it opened.

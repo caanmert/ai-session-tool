@@ -72,6 +72,7 @@ func New(options Options) *Workspace {
 	a.chatError = a.chats.load()
 	a.spendingPath = filepath.Join(dataDir, "desktop-spending.json")
 	a.chats.spending, a.spendingError = readSpending(a.spendingPath)
+	a.chats.autonomy = openAutonomy(filepath.Join(dataDir, "desktop-autonomy.json"))
 	a.runs = runner.New(filepath.Join(dataDir, "runs"))
 	a.schedules = newScheduler(filepath.Join(dataDir, "desktop-schedules.json"), time.Now)
 	a.schedules.busy = a.chats.chatBusy

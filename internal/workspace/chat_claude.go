@@ -167,7 +167,7 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 					return "", err
 				}
 			case "control_request":
-				go claudeRequest(ctx, c, p, v, state.Review != nil)
+				go m.claudeRequest(ctx, c, p, v, state.Review != nil)
 			case "control_cancel_request":
 				c.dismissApproval(str(v["request_id"]))
 			case "system":
@@ -289,7 +289,7 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 		}
 	}
 }
-func claudeRequest(ctx context.Context, c *chatSession, p *jsonProcess, v jsonObject, review bool) {
+func (m *chatManager) claudeRequest(ctx context.Context, c *chatSession, p *jsonProcess, v jsonObject, review bool) {
 	id := str(v["request_id"])
 	request := object(v["request"])
 	respond := func(data any) {
@@ -342,6 +342,10 @@ func claudeRequest(ctx context.Context, c *chatSession, p *jsonProcess, v jsonOb
 			}
 			view.Questions = append(view.Questions, ChatQuestion{ID: strconv.Itoa(i), Text: str(q["question"]), Options: opts})
 		}
+	}
+	if m.approvedInAdvance(ctx, c, id, claudeCommand(name, input)) {
+		respond(map[string]any{"behavior": "allow", "updatedInput": input})
+		return
 	}
 	reply, err := c.ask(ctx, view)
 	if err != nil {

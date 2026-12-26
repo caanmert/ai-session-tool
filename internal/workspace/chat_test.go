@@ -73,6 +73,16 @@ func TestAgentProcess(t *testing.T) {
 		}
 		emit(map[string]any{"type": "control_response", "response": response})
 	}
+	// "work" changes a file in the project, as an agent's edit does.
+	work := func() {
+		if mode != "work" {
+			return
+		}
+		file, err := os.OpenFile("work.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		require(err == nil, "work.txt must open")
+		_, err = file.WriteString("one more line\n")
+		require(err == nil && file.Close() == nil, "work.txt must be written")
+	}
 	messageID := fmt.Sprintf("message-%d", os.Getpid())
 	if provider == "claude" && cliArgs == "mcp list" {
 		require(mode == "tools", "unexpected mcp list")
@@ -248,6 +258,15 @@ func TestAgentProcess(t *testing.T) {
 				require(number(response["id"]) == 98 && str(decision) == "accept", "wrong one-time approval reply")
 			}
 		}
+		if mode == "commands" {
+			// The first was approved in advance, the second was not.
+			for i, command := range []string{"/bin/zsh -lc 'npm test'", "/bin/zsh -lc 'npm test; npm publish'"} {
+				emit(map[string]any{"id": 90 + i, "method": "item/commandExecution/requestApproval", "params": map[string]any{"itemId": "i", "threadId": "native-thread", "turnId": "turn", "startedAtMs": 1, "command": command, "availableDecisions": []any{"accept", "cancel"}}})
+				response := read()
+				require(number(response["id"]) == 90+i && str(object(response["result"])["decision"]) == "accept", "wrong approval reply")
+			}
+		}
+		work()
 		emit(map[string]any{"method": "item/agentMessage/delta", "params": map[string]any{"itemId": messageID, "delta": "Hello "}})
 		emit(map[string]any{"method": "item/completed", "params": map[string]any{"item": map[string]any{"id": messageID, "type": "agentMessage", "text": result}}})
 		if mode == "context" {
@@ -381,6 +400,14 @@ func TestAgentProcess(t *testing.T) {
 				require(str(response["behavior"]) == "allow" && len(updated) == 0, "one-time approval must not add rules")
 			}
 		}
+		if mode == "commands" {
+			for i, command := range []string{"npm test", "npm test; npm publish"} {
+				emit(map[string]any{"type": "control_request", "request_id": fmt.Sprint("command-", i), "request": map[string]any{"subtype": "can_use_tool", "tool_name": "Bash", "input": map[string]any{"command": command, "description": "Run the tests"}}})
+				response := object(object(read()["response"])["response"])
+				require(str(response["behavior"]) == "allow" && str(object(response["updatedInput"])["command"]) == command, "wrong approval reply")
+			}
+		}
+		work()
 		if mode == "blocks" {
 			claudeBlocks(emit, result)
 			for {
