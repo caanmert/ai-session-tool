@@ -144,6 +144,8 @@ func (m *chatManager) handOff(ctx context.Context, id, tool string) (HandOff, er
 	n.mu.Lock()
 	if same {
 		n.state.ContinuedFrom = id
+		// The other agent has other modes, so handing over starts in its default.
+		n.state.Mode, n.state.PlanFrom = state.Mode, state.PlanFrom
 	} else {
 		n.state.HandedFrom = id
 	}
