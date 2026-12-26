@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -326,6 +327,45 @@ func TestUsageWindowSettingKeepsTheDaemonRunning(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("kept running after the setting was turned off")
+	}
+}
+
+func TestBacklogKeepsTheDaemonRunning(t *testing.T) {
+	r := runDaemon(t, 50*time.Millisecond)
+	// A connected client keeps it running until a job waits.
+	client := connect(t, r.dir, nil)
+	repo := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=ais", "-c", "user.email=ais@example.invalid", "commit", "-q", "--allow-empty", "-m", "first"}} {
+		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	job, err := r.ws.SaveBacklogJob(workspace.BacklogJob{Name: "Docs", Project: repo, Tool: "codex", Prompt: "Update the docs"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := workspace.BacklogRule{Enabled: true, Hours: 1, Below: 50, StopAt: 80, AtOnce: 1, PerWeek: 1, Minutes: 30}
+	if err := r.ws.SetBacklogRule(rule); err != nil {
+		t.Fatal(err)
+	}
+	_ = client.Close()
+	time.Sleep(300 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if status, err := ReadStatus(ctx, r.dir); err != nil || status.Backlog != 1 {
+		t.Fatalf("a waiting job keeps the daemon: %+v %v", status, err)
+	}
+	if err := r.ws.DeleteBacklogJob(job.ID); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-r.done:
+		r.done <- err
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("kept running without jobs")
 	}
 }
 

@@ -255,11 +255,39 @@ They demonstrate the layout, not output from a live model run.
   skills; choosing it puts its text in the message box to edit, with
   `{project}`, `{branch}` and `{changed files}` filled in. A few starters are
   offered until you first change the list.
+- **Without asking.** In Settings, a project can allow more, each part on its
+  own. Nothing is allowed until you add it, and saving shows what it allows and
+  asks first.
+  - **Commands to run without asking**: when an agent asks to run exactly one of
+    these, ais allows it once and notes it in the conversation. A longer
+    command, a request that also wants network access, another folder or to
+    leave Claude Code's sandbox, and everything in Plan mode still ask you.
+    Codex asks when a command must leave its sandbox, so an approved one runs
+    outside it. An agent can change what a command does by editing the
+    project's files, such as a test.
+  - **Keep going until the check passes**: after a turn that changed files, ais
+    runs the project's check. If it fails, the agent gets the end of its output
+    as the next message, marked **Sent by ais**, at most 1–5 times (you choose)
+    after each message of yours. Each step is noted in the conversation, which
+    stays busy, so **Stop** ends it at any point. ais hands the work back when
+    the check passes, the tries are used, the agent changes nothing, the check
+    can't run or takes over 15 minutes, or a spending limit or a part's limits
+    are reached. The project must be a Git repository.
+  - A project's setting also covers work in its copies. It is kept in
+    `desktop-autonomy.json` in the ais data folder; files in the project can't
+    change it. A command that commits, pushes or merges is refused.
 - **Scheduled tasks.** In Settings, a task sends a message to an agent at a set
   time: every day, on weekdays or on one day of the week. Each run opens a new
   conversation in the task's project, named after the task and marked
   **Scheduled**, and a notification says it started (under your notification
   settings).
+  - A task can start larger work instead. **Split a task into parts** has the
+    agent propose the parts in Plan mode, as in **Plan, build, review**, and they
+    wait for you to edit and start them. **Run parts in parallel** starts parts
+    you wrote, each in its own copy, as a [parallel run](#parallel-runs) named
+    after the task and the time. A scheduled run must limit each part's time
+    and turns, and Claude Code's parts may use Auto-edit. You review and bring
+    back each part yourself.
   - A task is created off. Turning it on asks first, and **Run now** runs it
     once by hand.
   - It runs in **Plan** mode unless you choose the agent's default mode (Ask
@@ -370,6 +398,7 @@ would start on its own:
   "Held: Codex: Weekly is 92% used, at or over your stop at 90%."
 - The waiting parts of a parallel run are not started when another part
   finishes. The run's summary shows the reason.
+- A failed check is not sent back to the agent. The conversation says why.
 
 What you start yourself is never held: your own messages, **Run now**, starting
 a run, and **Start waiting parts**. The check reads the limits as above, reusing
@@ -397,6 +426,29 @@ through your session, so one sitting gets close to two windows. For each agent:
   recorded as **Missed** and not made up later.
 - **Send now** sends the message at once, whether or not a window is running.
 - The setting is kept in `desktop-warmup.json` in the ais data folder.
+
+**Leftover usage**, in Settings, spends weekly usage that would be lost at the
+reset on jobs you wrote in advance. It is off until you turn it on.
+- Add jobs in the order you want them: a project, an agent, a mode and a text.
+  **Start from** fills in one of a few low-risk ones. A job runs once, or once
+  before every weekly reset. **Run now** tries it at once.
+- Choose how long before the reset jobs may start, below what weekly use, and at
+  what use of any limit they stop, the 5-hour session included. You also choose
+  how many work at once and per week, and how long one works. When nothing
+  starts, the page says why.
+- Each job works in its own copy of the project, as a part of a
+  [parallel run](#parallel-runs) named after the day. Review it, bring it back
+  or remove it from there. Nothing is committed, pushed or merged.
+- Nobody is there to answer, so what an agent asks for is declined and noted.
+  What the project allows under **Without asking** still runs. Once you write to
+  the job, requests wait for you again.
+- **What ran** lists each job with its result, the files it changed, the requests
+  declined and the agent's last words, and opens its conversation.
+- If an agent can't report its weekly limits, as with an API key, nothing
+  starts. Your spending limits hold jobs too.
+- It runs in the ais of the machine it is set on. A home server's daemon keeps
+  running while jobs wait. The list is kept in `desktop-backlog.json` in the ais
+  data folder. The reasons are in [the design note](design/leftover-usage.md).
 
 ## Compare two agents
 

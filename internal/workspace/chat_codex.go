@@ -106,6 +106,13 @@ func (m *chatManager) runCodex(ctx context.Context, c *chatSession, state ChatSt
 					if state.WebSearch != "" && state.Review == nil {
 						config["web_search"] = state.WebSearch
 					}
+					c.mu.Lock()
+					if c.unattended {
+						// Without the network a job can't publish its work,
+						// whatever the user's own Codex settings allow.
+						config["sandbox_workspace_write"] = map[string]any{"network_access": false}
+					}
+					c.mu.Unlock()
 					if len(config) > 0 {
 						params["config"] = config
 					}
@@ -159,7 +166,7 @@ func (m *chatManager) runCodex(ctx context.Context, c *chatSession, state ChatSt
 			}
 			params := object(v["params"])
 			if len(v["id"]) > 0 {
-				go codexRequest(ctx, c, p, v["id"], method, params, state.Review != nil)
+				go m.codexRequest(ctx, c, p, v["id"], method, params, state.Review != nil)
 				continue
 			}
 			if id := str(params["threadId"]); id != "" && thread != "" && id != thread {
@@ -250,7 +257,7 @@ func codexError(prefix string, raw json.RawMessage) error {
 	return fmt.Errorf("%s: %s", prefix, strings.TrimSpace(reported.Message))
 }
 
-func codexRequest(ctx context.Context, c *chatSession, p *jsonProcess, id json.RawMessage, method string, params jsonObject, review bool) {
+func (m *chatManager) codexRequest(ctx context.Context, c *chatSession, p *jsonProcess, id json.RawMessage, method string, params jsonObject, review bool) {
 	send := func(result any) {
 		if err := p.send(map[string]any{"id": id, "result": result}); err != nil {
 			p.close()
@@ -295,9 +302,15 @@ func codexRequest(ctx context.Context, c *chatSession, p *jsonProcess, id json.R
 		}
 		return
 	}
-	reply, err := c.ask(ctx, view)
-	if err != nil {
-		return
+	c.mu.Lock()
+	project := c.state.Project
+	c.mu.Unlock()
+	reply := approvalReply{Allow: m.approvedInAdvance(ctx, c, string(id), codexCommand(method, params, project))}
+	if !reply.Allow {
+		var err error
+		if reply, err = c.ask(ctx, view); err != nil {
+			return
+		}
 	}
 	if method == "item/tool/requestUserInput" {
 		answers := map[string]any{}

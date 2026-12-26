@@ -20,6 +20,13 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 		mode = modeDefault
 	}
 	args = append(args, "--permission-mode", claudeMode(mode))
+	c.mu.Lock()
+	unattended := c.unattended
+	c.mu.Unlock()
+	if unattended {
+		// The user's own allow rules must not let a job publish its work.
+		args = append(args, "--disallowedTools", claudeKeptForUser)
+	}
 	if state.Settings.Configured {
 		project := state.Project
 		if state.Review != nil {
@@ -167,7 +174,7 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 					return "", err
 				}
 			case "control_request":
-				go claudeRequest(ctx, c, p, v, state.Review != nil)
+				go m.claudeRequest(ctx, c, p, v, state.Review != nil)
 			case "control_cancel_request":
 				c.dismissApproval(str(v["request_id"]))
 			case "system":
@@ -289,7 +296,7 @@ func (m *chatManager) runClaude(ctx context.Context, c *chatSession, state ChatS
 		}
 	}
 }
-func claudeRequest(ctx context.Context, c *chatSession, p *jsonProcess, v jsonObject, review bool) {
+func (m *chatManager) claudeRequest(ctx context.Context, c *chatSession, p *jsonProcess, v jsonObject, review bool) {
 	id := str(v["request_id"])
 	request := object(v["request"])
 	respond := func(data any) {
@@ -343,8 +350,16 @@ func claudeRequest(ctx context.Context, c *chatSession, p *jsonProcess, v jsonOb
 			view.Questions = append(view.Questions, ChatQuestion{ID: strconv.Itoa(i), Text: str(q["question"]), Options: opts})
 		}
 	}
+	if m.approvedInAdvance(ctx, c, id, claudeCommand(name, input)) {
+		respond(map[string]any{"behavior": "allow", "updatedInput": input})
+		return
+	}
 	reply, err := c.ask(ctx, view)
 	if err != nil {
+		return
+	}
+	if reply.Unattended {
+		respond(map[string]any{"behavior": "deny", "message": "Nobody is there to approve or answer this. Work without it, or say at the end what you could not do."})
 		return
 	}
 	if !reply.Allow {
@@ -375,6 +390,9 @@ func claudeRequest(ctx context.Context, c *chatSession, p *jsonProcess, v jsonOb
 		}
 	}
 }
+
+// claudeKeptForUser are the commands no unattended job may run.
+const claudeKeptForUser = "Bash(git commit:*),Bash(git push:*),Bash(git merge:*),Bash(git rebase:*),Bash(git tag:*),Bash(gh:*)"
 
 // observeApproval lets tests see raw approval requests. Nil outside tests.
 var observeApproval func(provider string, request jsonObject)

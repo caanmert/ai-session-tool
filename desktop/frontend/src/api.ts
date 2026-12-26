@@ -206,6 +206,8 @@ export type ChatMessage = {
   text: string;
   name?: string;
   status?: string;
+  /** ais sent this on its own, such as a failed check. */
+  auto?: boolean;
 };
 export type ChatQuestion = {
   id: string;
@@ -464,14 +466,82 @@ export type Pipeline = {
   parts?: PlanPart[];
   run?: string;
 };
-/** A saved prompt an agent is sent at a set time while ais is open. */
-export type Schedule = {
+/**
+ * What agents and ais may do in a project without asking: run exactly these
+ * commands, and get a failed check back at most `tries` times in a row.
+ */
+export type ProjectAutonomy = {
+  project: string;
+  commands: string[];
+  check?: string;
+  tries?: number;
+};
+/** When backlog jobs may start, and how much they may take. */
+export type BacklogRule = {
+  enabled: boolean;
+  /** Hours before the weekly reset from which the first job may start. */
+  hours: number;
+  /** The weekly use, in percent, below which it starts. */
+  below: number;
+  /** The use of any limit, in percent, from which none starts. */
+  stopAt: number;
+  atOnce: number;
+  perWeek: number;
+  minutes: number;
+};
+/** A job that runs on leftover weekly usage, in its own copy. */
+export type BacklogJob = {
   id: string;
   name: string;
   project: string;
   tool: ToolName;
   prompt: string;
-  /** "plan", or "" for the agent's default mode. */
+  mode: string;
+  /** Runs before every reset instead of once. */
+  weekly: boolean;
+  done?: boolean;
+  /** Why it could not start. */
+  note?: string;
+};
+export type BacklogRun = {
+  job: string;
+  name: string;
+  project: string;
+  tool: ToolName;
+  chat: string;
+  startedAt: string;
+  endedAt?: string;
+  result: "running" | "finished" | "stopped" | "failed";
+  note?: string;
+  files: number;
+  /** The agent's requests that were turned down. */
+  declined?: number;
+  /** The start of the agent's last message. */
+  reply?: string;
+};
+export type Backlog = {
+  rule: BacklogRule;
+  jobs: BacklogJob[];
+  /** Why an agent's jobs are not starting now. */
+  holds: { tool: ToolName; at: string; note: string }[];
+  /** What ran, newest first. */
+  runs: BacklogRun[];
+};
+/** Something an agent is asked at a set time while ais is open. */
+export type Schedule = {
+  id: string;
+  name: string;
+  project: string;
+  tool: ToolName;
+  /**
+   * "" sends the prompt; "split" asks for its parts, which wait for approval;
+   * "parts" runs `tasks` in parallel, each in a copy, within `limits`.
+   */
+  kind?: "" | "split" | "parts";
+  prompt: string;
+  tasks?: string[];
+  limits?: RunLimits;
+  /** "plan", or "" for the agent's default mode; parts may use acceptEdits. */
   mode: string;
   /** daily, weekdays, or one weekday: mon … sun. */
   days: string;
@@ -703,6 +773,8 @@ export type ChatState = {
   continuedIn?: string[];
   /** The scheduled task that opened this conversation. */
   schedule?: string;
+  /** The backlog job that opened this conversation. */
+  backlog?: { job: string; name: string; declined?: number };
   /** Ties the conversation to a guided task: plan, build, review. */
   pipeline?: PipelineLink;
   /** Set when the conversation works in its own copy of the project. */
@@ -888,6 +960,18 @@ export interface Backend {
   /** Stops for the turns ais starts on its own. */
   SpendingLimits(): Promise<SpendingLimits>;
   SetSpendingLimits(limits: SpendingLimits): Promise<void>;
+  /** Jobs that run on leftover weekly usage. */
+  Backlog(): Promise<Backlog>;
+  SetBacklogRule(rule: BacklogRule): Promise<void>;
+  SaveBacklogJob(job: BacklogJob): Promise<BacklogJob>;
+  /** Puts a job at a place in the list, from 0. */
+  MoveBacklogJob(id: string, to: number): Promise<void>;
+  DeleteBacklogJob(id: string): Promise<void>;
+  RunBacklogJob(id: string): Promise<ChatState>;
+  /** The projects where agents or ais may act without asking. */
+  Autonomy(): Promise<ProjectAutonomy[]>;
+  /** Saves what a project allows; allowing nothing removes it. */
+  SetAutonomy(setting: ProjectAutonomy): Promise<void>;
   /** Each agent's setting for starting a usage window before work. */
   UsageWarmup(): Promise<UsageWarmup>;
   SaveUsageWarmup(tool: ToolName, change: WarmupAgent): Promise<WarmupAgent>;
@@ -1330,6 +1414,14 @@ export const api: Backend = {
     call("StartParallelRun", [project, tool, run, tasks, limits]),
   SpendingLimits: async () => call("SpendingLimits", []),
   SetSpendingLimits: async (limits) => call("SetSpendingLimits", [limits]),
+  Backlog: async () => call("Backlog", []),
+  SetBacklogRule: async (rule) => call("SetBacklogRule", [rule]),
+  SaveBacklogJob: async (job) => call("SaveBacklogJob", [job]),
+  MoveBacklogJob: async (id, to) => call("MoveBacklogJob", [id, to]),
+  DeleteBacklogJob: async (id) => call("DeleteBacklogJob", [id]),
+  RunBacklogJob: async (id) => call("RunBacklogJob", [id]),
+  Autonomy: async () => call("Autonomy", []),
+  SetAutonomy: async (setting) => call("SetAutonomy", [setting]),
   UsageWarmup: async () => call("UsageWarmup", []),
   SaveUsageWarmup: async (tool, change) =>
     call("SaveUsageWarmup", [tool, change]),

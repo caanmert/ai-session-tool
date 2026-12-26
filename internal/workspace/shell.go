@@ -102,6 +102,14 @@ func EnabledWarmups(a *Workspace) int {
 	return a.warmup.enabled()
 }
 
+// WaitingBacklogJobs counts the backlog jobs that may still start on their own.
+func WaitingBacklogJobs(a *Workspace) int {
+	if a.backlog == nil {
+		return 0
+	}
+	return a.backlog.waiting()
+}
+
 // EnabledSchedules counts the scheduled tasks that are switched on.
 func EnabledSchedules(a *Workspace) int {
 	if a.schedules == nil {

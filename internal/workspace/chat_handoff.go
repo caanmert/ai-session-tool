@@ -50,7 +50,7 @@ func handOffPrompt(state ChatState, changes ChangeSummary) string {
 	asks := []string{}
 	reply := ""
 	for _, m := range state.Messages {
-		if m.Kind != "text" || strings.TrimSpace(m.Text) == "" {
+		if m.Kind != "text" || strings.TrimSpace(m.Text) == "" || m.Auto {
 			continue
 		}
 		switch m.Role {

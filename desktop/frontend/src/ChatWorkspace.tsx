@@ -253,7 +253,9 @@ export default function ChatWorkspace({
   function recall(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return false;
     const sent = state.messages
-      .filter((m) => m.role === "user" && m.kind === "text" && m.text)
+      .filter(
+        (m) => m.role === "user" && m.kind === "text" && m.text && !m.auto,
+      )
       .map((m) => m.text)
       .reverse();
     const stepping = recalled >= 0 && prompt === sent[recalled];
@@ -685,6 +687,15 @@ export default function ChatWorkspace({
                 >
                   <Icon name="clock" size={12} />
                   Scheduled
+                </span>
+              )}
+              {state.backlog && (
+                <span
+                  className="chip outline"
+                  title={`A job from Settings, Leftover usage: “${state.backlog.name}”. Requests were declined while nobody was there; your next message changes that.`}
+                >
+                  <Icon name="clock" size={12} />
+                  Leftover usage
                 </span>
               )}
               {state.copy && (

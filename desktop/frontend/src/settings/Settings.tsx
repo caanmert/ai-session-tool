@@ -11,6 +11,8 @@ import Icon from "../Icon";
 import SkillsSection from "./SkillsSection";
 import SavedPromptsSection from "./SavedPromptsSection";
 import WorkCopiesSection from "./WorkCopiesSection";
+import AutonomySection from "./AutonomySection";
+import BacklogSection from "./BacklogSection";
 import SchedulesSection from "./SchedulesSection";
 import SpendingSection from "./SpendingSection";
 import WarmupSection from "./WarmupSection";
@@ -238,6 +240,8 @@ export default function Settings({
           </p>
         </section>
 
+        {on("autonomy") && <AutonomySection projects={projects} />}
+
         {on("spending") && <SpendingSection />}
 
         {on("warmup") && <WarmupSection />}
@@ -250,6 +254,14 @@ export default function Settings({
 
         {on("schedules") && (
           <SchedulesSection
+            tools={tools}
+            projects={projects}
+            onOpenChat={onOpenChat}
+          />
+        )}
+
+        {on("backlog") && (
+          <BacklogSection
             tools={tools}
             projects={projects}
             onOpenChat={onOpenChat}
@@ -294,11 +306,13 @@ export const SETTINGS_SECTIONS: [string, string][] = [
   ["notifications", "Notifications"],
   ["data", "Your data"],
   ["agents", "Agents"],
+  ["autonomy", "Without asking"],
   ["spending", "Spending limits"],
   ["warmup", "Start a usage window before work"],
   ["skills", "Skills"],
   ["prompts", "Saved prompts"],
   ["schedules", "Scheduled tasks"],
+  ["backlog", "Leftover usage"],
   ["copies", "Work copies"],
   ["machines", "Machines"],
   ["shortcuts", "Keyboard shortcuts"],
@@ -309,11 +323,13 @@ export const SETTINGS_SECTIONS: [string, string][] = [
  * shown for another machine only when that machine offers it.
  */
 const SECTION_NEEDS: Record<string, string> = {
+  autonomy: "Autonomy",
   spending: "SpendingLimits",
   warmup: "UsageWarmup",
   skills: "AgentSkills",
   prompts: "SavedPrompts",
   schedules: "Schedules",
+  backlog: "Backlog",
   copies: "WorkCopies",
 };
 
@@ -341,9 +357,11 @@ export const SETTINGS_PAGES: {
     label: "Agents",
     sections: ["agents", "spending", "warmup"],
   },
+  { id: "autonomy", label: "Without asking", sections: ["autonomy"] },
   { id: "skills", label: "Skills", sections: ["skills"] },
   { id: "prompts", label: "Saved prompts", sections: ["prompts"] },
   { id: "schedules", label: "Scheduled tasks", sections: ["schedules"] },
+  { id: "backlog", label: "Leftover usage", sections: ["backlog"] },
   { id: "copies", label: "Work copies", sections: ["copies"] },
   { id: "machines", label: "Machines", sections: ["machines"] },
   { id: "shortcuts", label: "Keyboard shortcuts", sections: ["shortcuts"] },

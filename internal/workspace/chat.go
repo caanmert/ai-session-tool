@@ -38,6 +38,9 @@ type ChatMessage struct {
 	// Sent records what ais sent to the agent with a user's message; see
 	// chat_sent.go. Empty for messages saved before it was kept.
 	Sent *SentTurn `json:"sent,omitempty"`
+	// Auto is set on a message ais sent to the agent on its own, such as a
+	// failed check; see keep_going.go.
+	Auto bool `json:"auto,omitempty"`
 	// rev is the conversation version that last changed this message. It lets
 	// a reader that is already up to version N receive only newer messages.
 	rev int64
@@ -97,6 +100,8 @@ type ChatState struct {
 	Pipeline *PipelineLink `json:"pipeline,omitempty"`
 	// Schedule names the scheduled task that opened the conversation.
 	Schedule string `json:"schedule,omitempty"`
+	// Backlog names the backlog job that opened the conversation; see backlog.go.
+	Backlog *BacklogLink `json:"backlog,omitempty"`
 	// Copy is set when the conversation works in its own copy of the
 	// project; see chat_copy.go.
 	Copy *WorkCopy `json:"copy,omitempty"`
@@ -145,6 +150,8 @@ type approvalReply struct {
 	Answers map[string]string
 	// Option is the ID of the ApprovalOption chosen, or "" for a one-time answer.
 	Option string
+	// Unattended is set on a refusal because nobody was there.
+	Unattended bool
 }
 type pendingApproval struct {
 	View     ChatApproval
@@ -161,6 +168,7 @@ type chatSession struct {
 	dismissed  map[string]bool
 	changed    chan struct{} // closed on the next change; guarded by mu
 	usage      turnUsage     // the running turn's usage; guarded by mu
+	unattended bool          // nobody answers this turn's requests; guarded by mu
 	saveMu     sync.Mutex
 	reviewMu   sync.Mutex
 	settingsMu sync.Mutex
@@ -189,6 +197,8 @@ type chatManager struct {
 	spending SpendingLimits
 	// usageFor reads an agent's plan usage; replaced in tests.
 	usageFor func(ctx context.Context, tool string) AgentUsage
+	// autonomy is what each project allows without asking; see autonomy.go.
+	autonomy *autonomyStore
 }
 
 func newChats(dir string) *chatManager {
@@ -566,6 +576,9 @@ func (c *chatSession) sessionID(id string) {
 	c.change()
 	c.mu.Unlock()
 }
+
+var errAgentsBusy = errors.New("eight agents are already running; stop or finish one first")
+
 func (m *chatManager) send(id, text string) error { return m.sendWith(id, text, nil) }
 
 // sendWith starts a turn with a message and, optionally, attached images.
@@ -600,7 +613,7 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 	}
 	if running >= 8 {
 		m.mu.Unlock()
-		return errors.New("eight agents are already running; stop or finish one first")
+		return errAgentsBusy
 	}
 	c.mu.Lock()
 	if c.state.Review == nil && len(text) > 200000 {
@@ -700,34 +713,28 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 	go func() {
 		defer close(done)
 		defer cancel()
-		// Keep the files as they are before the agent starts, so this turn
-		// can be undone. A project outside Git simply has no checkpoint.
-		if state.Review == nil && !compact {
-			_, _ = m.addCheckpoint(ctx, c, state.Project, userMessage, "turn")
-		}
-		var result string
-		execution, cleanup, err := reviewDirectory(state)
-		if err == nil {
-			defer cleanup()
-			state = execution
-		}
-		if err == nil {
-			if state.Tool == "codex" {
-				result, err = m.runCodex(ctx, c, state, text, attached, compact)
-			} else {
-				result, err = m.runClaude(ctx, c, state, text, attached)
+		result, before, err := m.turn(ctx, c, state, text, attached, compact, userMessage)
+		// Where the project asks for it, a failed check goes back to the
+		// agent as the next message; see keep_going.go.
+		for tries := 0; err == nil && ctx.Err() == nil && state.Review == nil && !compact; tries++ {
+			next := m.keepGoing(ctx, c, before, tries)
+			if next == "" {
+				break
 			}
+			userMessage = uuid.NewString()
+			state = c.nextTurn()
+			c.message(ChatMessage{ID: userMessage, Role: "user", Kind: "text", Text: next, Sent: sentTurn(state, next, next, nil), Auto: true}, false)
+			m.saveOrWarn(c)
+			result, before, err = m.turn(ctx, c, state, next, nil, false, userMessage)
 		}
 		interrupted := ctx.Err() != nil
 		if timer != nil {
 			timer.Stop()
 		}
-		cancel() // Retire approval handlers before allowing a new turn.
-		c.finishTurn(userMessage, started)
+		cancel()
 		c.mu.Lock()
 		c.cancel = nil
-		c.pending = map[string]*pendingApproval{}
-		c.state.Approvals = []ChatApproval{}
+		c.unattended = false
 		var run *WorkCopy
 		if limited && c.state.Limits != nil {
 			c.state.Limits.Worked += time.Since(started).Milliseconds()
@@ -758,12 +765,6 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 				c.state.Status = "error"
 			}
 		}
-		for i := range c.state.Messages {
-			if c.state.Messages[i].Status == "running" {
-				c.state.Messages[i].Status = "finished"
-				c.state.Messages[i].rev = c.state.Version + 1
-			}
-		}
 		c.change()
 		c.mu.Unlock()
 		m.saveOrWarn(c)
@@ -774,7 +775,71 @@ func (m *chatManager) start(id, text string, images []ChatImage, compact bool) e
 	}()
 	return nil
 }
+
+// turn runs one message through the agent. It returns the agent's result and
+// the files as they were before it, as a checkpoint's commit, or "" without
+// one.
+func (m *chatManager) turn(ctx context.Context, c *chatSession, state ChatState, text string, images []savedImage, compact bool, messageID string) (result, before string, err error) {
+	started := time.Now()
+	// Retire approval handlers before allowing a new turn.
+	ctx, cancel := context.WithCancel(ctx)
+	defer func() {
+		cancel()
+		c.finishTurn(messageID, started)
+		c.settle()
+	}()
+	// Keep the files as they are before the agent starts, so this turn
+	// can be undone. A project outside Git simply has no checkpoint.
+	if state.Review == nil && !compact {
+		if point, err := m.addCheckpoint(ctx, c, state.Project, messageID, "turn"); err == nil {
+			before = point.Commit
+		}
+	}
+	state, cleanup, err := reviewDirectory(state)
+	if err != nil {
+		return "", before, err
+	}
+	defer cleanup()
+	if state.Tool == "codex" {
+		result, err = m.runCodex(ctx, c, state, text, images, compact)
+	} else {
+		result, err = m.runClaude(ctx, c, state, text, images)
+	}
+	return result, before, err
+}
+
+// settle leaves nothing of a turn that ended waiting or running.
+func (c *chatSession) settle() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.pending = map[string]*pendingApproval{}
+	c.state.Approvals = []ChatApproval{}
+	if c.state.Status == "waiting" {
+		c.state.Status = "running"
+	}
+	for i := range c.state.Messages {
+		if c.state.Messages[i].Status == "running" {
+			c.state.Messages[i].Status = "finished"
+			c.state.Messages[i].rev = c.state.Version + 1
+		}
+	}
+	c.change()
+}
+
+// nextTurn prepares a busy conversation for another turn and returns its
+// state, with what the last turn set, such as the agent's session.
+func (c *chatSession) nextTurn() ChatState {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.dismissed = map[string]bool{}
+	c.state.ModeNotice = ""
+	c.state.ActiveModel = ""
+	return cloneState(c.state)
+}
 func (c *chatSession) ask(ctx context.Context, view ChatApproval) (approvalReply, error) {
+	if ctx.Err() == nil && c.declineUnattended(view) {
+		return approvalReply{Unattended: true}, nil
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	pending := &pendingApproval{View: view, Reply: make(chan approvalReply, 1), Cancel: cancel}

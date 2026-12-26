@@ -129,6 +129,12 @@ func (m *chatManager) timeLeft(limits *PartLimits) time.Duration {
 // startRun creates a copy for every task, gives each its limits and task, and
 // starts as many as the agent limit allows. The rest wait.
 func (m *chatManager) startRun(ctx context.Context, project, tool, run string, tasks []string, limits RunLimits) (RunStart, error) {
+	return m.startRunAs(ctx, project, tool, run, tasks, limits, modeDefault, "")
+}
+
+// startRunAs is startRun with the parts' permission mode and the scheduled
+// task that starts them, if any.
+func (m *chatManager) startRunAs(ctx context.Context, project, tool, run string, tasks []string, limits RunLimits, mode, schedule string) (RunStart, error) {
 	result := RunStart{Chats: []ChatState{}}
 	root := ""
 	for i, task := range tasks {
@@ -147,6 +153,7 @@ func (m *chatManager) startRun(ctx context.Context, project, tool, run string, t
 		}
 		c.mu.Lock()
 		c.state.Title = shorten(strings.ReplaceAll(task, "\n", " "), 80)
+		c.state.Mode, c.state.Schedule = mode, schedule
 		c.state.Limits = &PartLimits{Part: i + 1, Agents: limits.Agents, Minutes: limits.Minutes, Turns: limits.Turns, Waiting: task}
 		c.change()
 		c.mu.Unlock()

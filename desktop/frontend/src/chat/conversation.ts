@@ -60,9 +60,9 @@ export function conversationMarkdown(chat: ChatState) {
     flush();
     if (!message.text) continue;
     const author =
-      message.role === "user"
+      message.role === "user" && !message.auto
         ? "You"
-        : message.role === "system"
+        : message.role !== "assistant"
           ? "ais"
           : agent;
     parts.push(`**${author}**\n\n${message.text}`);

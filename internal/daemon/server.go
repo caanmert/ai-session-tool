@@ -160,7 +160,7 @@ func (s *server) wait(ctx context.Context) string {
 
 func (s *server) idle() bool {
 	status := s.status()
-	return status.Clients == 0 && status.Running == 0 && status.Schedules == 0 && status.Warmups == 0 && !bootOn(s.opts.Dir)
+	return status.Clients == 0 && status.Running == 0 && status.Schedules == 0 && status.Warmups == 0 && status.Backlog == 0 && !bootOn(s.opts.Dir)
 }
 
 func (s *server) status() Status {
@@ -175,6 +175,7 @@ func (s *server) status() Status {
 		Running:         workspace.RunningAgents(s.ws),
 		Schedules:       workspace.EnabledSchedules(s.ws),
 		Warmups:         workspace.EnabledWarmups(s.ws),
+		Backlog:         workspace.WaitingBacklogJobs(s.ws),
 	}
 }
 
